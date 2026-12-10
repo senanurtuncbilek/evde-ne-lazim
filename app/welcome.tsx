@@ -1,0 +1,264 @@
+import { Feather } from '@expo/vector-icons';
+import { type ReactNode, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/Button';
+import { Magnet } from '@/components/Magnet';
+import { colors, layout, magnetNeutral, magnetPalette, radius, shadow, type } from '@/constants/theme';
+import { initialOf } from '@/lib/items';
+import { useSessionStore } from '@/store/sessionStore';
+
+// Sunucunun kod ürettiği harfler (supabase/schema.sql). Kod alanı başka karakteri kabul etmez.
+// Not: tasarım L'yi de çıkarıyor; sunucu L üretebildiği için burada L kalıyor, yoksa o kodlar girilemez.
+const NOT_IN_CODE = /[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g;
+
+// Hoş geldin: adını yaz, aile kur ya da davet koduyla katıl. İkisi aynı ekran, "mode" ile değişir.
+export default function WelcomeScreen() {
+  const insets = useSafeAreaInsets();
+  const createFamily = useSessionStore((s) => s.createFamily);
+  const joinFamily = useSessionStore((s) => s.joinFamily);
+
+  const [mode, setMode] = useState<'create' | 'join'>('create');
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [codeNotFound, setCodeNotFound] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const canCreate = !busy && name.trim().length > 0;
+  const canJoin = canCreate && code.length === 6;
+
+  const submit = async (kind: 'create' | 'join') => {
+    if (kind === 'create' ? !canCreate : !canJoin) return;
+    setBusy(true);
+    try {
+      if (kind === 'create') await createFamily(name);
+      else await joinFamily(code, name);
+      // Başarılı olunca _layout.tsx kendiliğinden liste ekranına geçer.
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes('invalid_code')) {
+        setCodeNotFound(true);
+        AccessibilityInfo.announceForAccessibility('Bu kodla bir aile bulunamadı.'); // ekran okuyucu da duysun
+      }
+      else if (message.includes('too_many_attempts'))
+        Alert.alert('Olmadı', 'Çok fazla yanlış kod denendi. Bir saat sonra tekrar dene.');
+      else Alert.alert('Olmadı', 'Bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.');
+      setBusy(false);
+    }
+  };
+
+  // Ad yazılınca mıknatıs önizlemesi: aileyi kuran ilk renk (mercan), katılanın rengi henüz belli değil (gri).
+  const preview = name.trim() ? (
+    <Magnet size={32} color={mode === 'create' ? magnetPalette[0] : magnetNeutral} initial={initialOf(name)} />
+  ) : (
+    <View style={styles.previewEmpty} />
+  );
+
+  return (
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.container,
+          { paddingTop: insets.top + layout.welcomeTopExtra, paddingBottom: insets.bottom + layout.bottomExtra },
+        ]}>
+        <AppMark />
+        <Text style={styles.title} accessibilityRole="header">
+          Evde Ne Lazım?
+        </Text>
+        <Text style={styles.subtitle}>Evin eksiklerini tek listede gör, aynı şeyi iki kişi almasın.</Text>
+
+        <Field
+          label="Adın"
+          hint="Ailen seni bu adla ve kendi mıknatıs renginle görecek."
+          trailing={preview}
+          value={name}
+          onChangeText={setName}
+          placeholder="Örn. Ayşe"
+          maxLength={20}
+          autoCapitalize="words"
+          textContentType="givenName"
+          containerStyle={styles.nameField}
+        />
+
+        {mode === 'join' && (
+          <Field
+            label="Davet kodu"
+            hint="Kodu aileyi kuran kişiden iste."
+            error={codeNotFound ? 'Bu kodla bir aile bulunamadı.' : undefined}
+            autoFocus
+            value={code}
+            onChangeText={(text) => {
+              setCode(text.toUpperCase().replace(NOT_IN_CODE, ''));
+              setCodeNotFound(false);
+            }}
+            placeholder="6 karakter"
+            maxLength={6}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            inputStyle={styles.codeInput}
+            containerStyle={styles.codeField}
+          />
+        )}
+
+        <View style={styles.flex} />
+
+        <View style={styles.buttons}>
+          {mode === 'create' ? (
+            <>
+              <Button label="Aile kur" size="lg" disabled={!canCreate} onPress={() => submit('create')} />
+              <Button label="Davet koduyla katıl" variant="secondary" size="lg" onPress={() => setMode('join')} />
+            </>
+          ) : (
+            <>
+              <Button label="Aileye katıl" size="lg" disabled={!canJoin} onPress={() => submit('join')} />
+              <Button
+                label="Onun yerine aile kur"
+                variant="text"
+                size="text"
+                disabled={!canCreate}
+                onPress={() => submit('create')}
+                labelStyle={type.label}
+              />
+            </>
+          )}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+type FieldProps = TextInputProps & {
+  label: string;
+  hint: string;
+  error?: string;
+  trailing?: ReactNode;
+  inputStyle?: StyleProp<TextStyle>;
+  containerStyle?: StyleProp<ViewStyle>;
+};
+
+// Etiketli yazı alanı (tasarım §5.6): odakta lacivert kenar; altında açıklama ya da hata.
+function Field({ label, hint, error, trailing, inputStyle, containerStyle, ...input }: FieldProps) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={[styles.field, containerStyle]}>
+      <Text style={styles.label}>{label}</Text>
+      <View>
+        <TextInput
+          {...input}
+          accessibilityLabel={label}
+          placeholderTextColor={colors.muted}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          style={[styles.input, trailing ? styles.inputWithTrailing : null, inputStyle, focused && styles.inputFocused]}
+        />
+        {trailing && (
+          <View style={styles.trailing} pointerEvents="none">
+            {trailing}
+          </View>
+        )}
+      </View>
+      <Text style={error ? styles.error : styles.hint}>{error ?? hint}</Text>
+    </View>
+  );
+}
+
+// Marka işareti: buzdolabı kapısında not ve mercan mıknatıs. Süs; ekran okuyucu okumaz.
+function AppMark() {
+  return (
+    <View style={styles.appMark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={styles.appMarkNote}>
+        <View style={[styles.appMarkLine, styles.appMarkLineFirst]} />
+        <View style={[styles.appMarkLine, { width: '70%' }]} />
+        <View style={[styles.appMarkLine, { width: '85%' }]} />
+      </View>
+      <View style={styles.appMarkMagnet}>
+        <Magnet size={32} color={magnetPalette[0]}>
+          <Feather name="check" size={14} color={colors.onNavy} />
+        </Magnet>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  container: { flexGrow: 1, paddingHorizontal: layout.screenX, backgroundColor: colors.door },
+  appMark: {
+    width: 96,
+    height: 96,
+    borderRadius: radius.icon,
+    backgroundColor: colors.doorDeep,
+    boxShadow: shadow.appIcon,
+  },
+  appMarkNote: {
+    position: 'absolute',
+    left: 20,
+    top: 24,
+    width: 56,
+    height: 60,
+    gap: 7,
+    paddingTop: 22,
+    paddingHorizontal: 10,
+    backgroundColor: colors.paper,
+    borderRadius: 6,
+    boxShadow: shadow.note,
+    transform: [{ rotate: '-6deg' }],
+  },
+  appMarkLine: { height: 5, borderRadius: 3, backgroundColor: colors.noteLine },
+  appMarkLineFirst: { backgroundColor: colors.navy },
+  appMarkMagnet: { position: 'absolute', left: 32, top: 10 },
+  title: { ...type.welcomeTitle, color: colors.navy, marginTop: 24 },
+  subtitle: { ...type.body, color: colors.muted, marginTop: 10 },
+  field: { gap: 8 },
+  nameField: { marginTop: 32 },
+  codeField: { marginTop: 20 },
+  label: { ...type.label, color: colors.ink },
+  input: {
+    fontFamily: type.body.fontFamily, // lineHeight yok: iOS'ta tek satırlı alanda yazıyı aşağı kaydırıyor
+    fontSize: type.body.fontSize,
+    height: 56,
+    paddingHorizontal: 16,
+    borderWidth: 1.5,
+    borderColor: colors.fieldBorder,
+    borderRadius: radius.field,
+    backgroundColor: colors.paper,
+    color: colors.ink,
+  },
+  inputWithTrailing: { paddingRight: 60 },
+  inputFocused: { borderWidth: 2, borderColor: colors.navy },
+  codeInput: {
+    ...type.codeInput,
+    height: 64,
+    paddingLeft: 24, // harf aralığı yazıyı sola kaydırmasın, ortada dursun
+    color: colors.navy,
+    textAlign: 'center',
+  },
+  trailing: { position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' },
+  previewEmpty: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.round,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: colors.fieldBorder,
+  },
+  hint: { ...type.helper, color: colors.muted },
+  error: { ...type.helper, color: colors.ink },
+  buttons: { gap: 12, marginTop: 24 },
+});
