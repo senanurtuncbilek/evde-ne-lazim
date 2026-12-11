@@ -138,38 +138,48 @@ $$;
 
 -- Yanlış kod: hata yerine null döner, çünkü hata fırlatmak yanlış deneme kaydını da geri alırdı.
 -- Kişi başına saatte 10 yanlış deneme; sonrası 'too_many_attempts'. Başka ailenin listesine giden tek engel bu kod.
-create function public.join_family(code text, member_name text)
+create or replace function public.join_family(code text, member_name text)
 returns public.families
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
+  caller_id uuid := auth.uid();
   family public.families;
   attempts public.join_attempts;
+  attempt_time timestamptz;
 begin
-  if auth.uid() is null then
+  if caller_id is null then
     raise exception 'not_signed_in';
   end if;
-  if exists (select 1 from public.members where user_id = auth.uid()) then
+
+  -- Aynı hesaptan gelen denemeler, önceki işlem sayacı kaydedene kadar bekler.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('evde-ne-lazim.join_family:' || caller_id::text, 0)
+  );
+
+  if exists (select 1 from public.members where user_id = caller_id) then
     raise exception 'already_member';
   end if;
 
-  select * into attempts from public.join_attempts where user_id = auth.uid();
-  if found and attempts.window_start > now() - interval '1 hour' and attempts.failures >= 10 then
+  attempt_time := clock_timestamp();
+  select * into attempts from public.join_attempts where user_id = caller_id;
+  if found and attempts.window_start > attempt_time - interval '1 hour' and attempts.failures >= 10 then
     raise exception 'too_many_attempts';
   end if;
 
   select * into family from public.families where invite_code = upper(trim(code));
   if not found then
-    insert into public.join_attempts as a (user_id, failures) values (auth.uid(), 1)
+    insert into public.join_attempts as a (user_id, failures, window_start)
+    values (caller_id, 1, attempt_time)
     on conflict (user_id) do update set
-      failures = case when a.window_start > now() - interval '1 hour' then a.failures + 1 else 1 end,
-      window_start = case when a.window_start > now() - interval '1 hour' then a.window_start else now() end;
+      failures = case when a.window_start > attempt_time - interval '1 hour' then a.failures + 1 else 1 end,
+      window_start = case when a.window_start > attempt_time - interval '1 hour' then a.window_start else attempt_time end;
     return null;
   end if;
 
-  insert into public.members (user_id, family_id, name) values (auth.uid(), family.id, trim(member_name));
+  insert into public.members (user_id, family_id, name) values (caller_id, family.id, trim(member_name));
   return family;
 end;
 $$;

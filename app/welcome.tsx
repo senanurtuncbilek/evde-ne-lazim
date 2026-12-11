@@ -45,19 +45,25 @@ export default function WelcomeScreen() {
   const submit = async (kind: 'create' | 'join') => {
     if (kind === 'create' ? !canCreate : !canJoin) return;
     setBusy(true);
+    setCodeNotFound(false);
     try {
       if (kind === 'create') await createFamily(name);
       else await joinFamily(code, name);
       // Başarılı olunca _layout.tsx kendiliğinden liste ekranına geçer.
     } catch (error) {
-      const message = error instanceof Error ? error.message : '';
-      if (message.includes('invalid_code')) {
+      // Supabase, Error örneği yerine message alanı olan bir nesne döndürebilir.
+      const message =
+        typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+          ? error.message
+          : '';
+      if (message === 'invalid_code') {
         setCodeNotFound(true);
         AccessibilityInfo.announceForAccessibility('Bu kodla bir aile bulunamadı.'); // ekran okuyucu da duysun
-      }
-      else if (message.includes('too_many_attempts'))
+      } else if (message === 'too_many_attempts') {
         Alert.alert('Olmadı', 'Çok fazla yanlış kod denendi. Bir saat sonra tekrar dene.');
-      else Alert.alert('Olmadı', 'Bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.');
+      } else {
+        Alert.alert('Olmadı', 'Bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.');
+      }
       setBusy(false);
     }
   };

@@ -39,11 +39,11 @@ export function transitionFor(
   }
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DONE_VISIBILITY_MS = 24 * 60 * 60 * 1000;
 
-// v1 kararı: "Alındı" ürünler 24 saat sonra listeden kalkar (telefonda filtre).
+// Önbellekteki "Alındı" ürünlerin süresi dolmuşsa ekranda gösterme.
 export function isVisible(item: Item, now: number): boolean {
-  return item.status !== 'done' || (item.done_at !== null && now - Date.parse(item.done_at) < DAY_MS);
+  return item.status !== 'done' || (item.done_at !== null && now - Date.parse(item.done_at) < DONE_VISIBILITY_MS);
 }
 
 export function byLabel(item: Item, me: string, members: Member[]): string {

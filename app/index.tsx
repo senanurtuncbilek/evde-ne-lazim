@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddItemSheet } from '@/components/AddItemSheet';
@@ -50,13 +50,30 @@ export default function ListScreen() {
     membersQuery.refetch();
   };
 
+  // Canlı güncelleme 3. aşamada; o zamana kadar listeyi aşağı çekerek yenile.
+  const refreshControl = (
+    <RefreshControl
+      refreshing={itemsQuery.isRefetching || membersQuery.isRefetching}
+      onRefresh={refresh}
+      tintColor={colors.navy}
+    />
+  );
+
   let content;
   if (itemsQuery.isPending) {
     content = <ActivityIndicator style={styles.flex} color={colors.navy} />;
   } else if (itemsQuery.isError && !itemsQuery.data) {
     content = <ErrorView message="Liste yüklenemedi. İnternet bağlantını kontrol et." onRetry={refresh} />;
   } else if (sections.length === 0) {
-    content = <EmptyState color={magnetColor(member.user_id, members)} />;
+    content = (
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={styles.empty}
+        refreshControl={refreshControl}
+        alwaysBounceVertical>
+        <EmptyState color={magnetColor(member.user_id, members)} />
+      </ScrollView>
+    );
   } else {
     content = (
       <SectionList<Item, { status: ItemStatus; data: Item[] }>
@@ -83,8 +100,7 @@ export default function ListScreen() {
         )}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={[styles.listContent, { paddingBottom: layout.listEnd + insets.bottom }]}
-        // ponytail: canlı güncelleme 3. aşamada; o zamana kadar listeyi aşağı çekerek yenile.
-        refreshControl={<RefreshControl refreshing={itemsQuery.isRefetching} onRefresh={refresh} tintColor={colors.navy} />}
+        refreshControl={refreshControl}
       />
     );
   }
@@ -153,7 +169,7 @@ function InviteBanner() {
 // Boş liste: kapıda boş bir not, tepesinde senin mıknatısın.
 function EmptyState({ color }: { color: { bg: string; fg: string } }) {
   return (
-    <View style={styles.empty}>
+    <>
       <View style={styles.emptyNote} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={styles.emptyLine} />
         <View style={styles.emptyLine} />
@@ -166,7 +182,7 @@ function EmptyState({ color }: { color: { bg: string; fg: string } }) {
         <Text style={styles.emptyTitle}>Kapı boş, eksik yok.</Text>
         <Text style={styles.emptyText}>Bir şey bitince sağ alttaki + ile not bırak.</Text>
       </View>
-    </View>
+    </>
   );
 }
 
@@ -221,7 +237,7 @@ const styles = StyleSheet.create({
   groupHeader: { marginBottom: layout.headerToNotes },
   groupGap: { marginTop: layout.groupGap },
   empty: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 28,
