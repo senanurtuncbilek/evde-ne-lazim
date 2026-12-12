@@ -5,7 +5,8 @@ import {
   Nunito_800ExtraBold,
   useFonts,
 } from "@expo-google-fonts/nunito";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import NetInfo from "@react-native-community/netinfo";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -18,7 +19,14 @@ import { useSessionStore } from "@/store/sessionStore";
 // Fontlar ve oturum hazır olana kadar açılış ekranı açık kalır.
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
+// Bağlantı yokken yenileme ~7 sn dönmesin: varsayılan 3 tekrar (1+2+4 sn) yerine 1 tekrar.
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+
+// react-query interneti kendisi göremez, NetInfo söyler: internet yokken istek bekler,
+// bağlantı gelince liste kendiliğinden yenilenir (TanStack Query'nin React Native önerisi).
+onlineManager.setEventListener((setOnline) =>
+  NetInfo.addEventListener((state) => setOnline(!!state.isConnected)),
+);
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

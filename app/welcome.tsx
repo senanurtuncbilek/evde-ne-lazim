@@ -2,7 +2,6 @@ import { Feather } from '@expo/vector-icons';
 import { type ReactNode, useState } from 'react';
 import {
   AccessibilityInfo,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -13,7 +12,6 @@ import {
   type StyleProp,
   type TextInputProps,
   type TextStyle,
-  type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -38,6 +36,7 @@ export default function WelcomeScreen() {
   const [code, setCode] = useState('');
   const [codeNotFound, setCodeNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const canCreate = !busy && name.trim().length > 0;
   const canJoin = canCreate && code.length === 6;
@@ -46,6 +45,7 @@ export default function WelcomeScreen() {
     if (kind === 'create' ? !canCreate : !canJoin) return;
     setBusy(true);
     setCodeNotFound(false);
+    setProblem(null);
     try {
       if (kind === 'create') await createFamily(name);
       else await joinFamily(code, name);
@@ -59,10 +59,12 @@ export default function WelcomeScreen() {
       if (message === 'invalid_code') {
         setCodeNotFound(true);
         AccessibilityInfo.announceForAccessibility('Bu kodla bir aile bulunamadı.'); // ekran okuyucu da duysun
-      } else if (message === 'too_many_attempts') {
-        Alert.alert('Olmadı', 'Çok fazla yanlış kod denendi. Bir saat sonra tekrar dene.');
       } else {
-        Alert.alert('Olmadı', 'Bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.');
+        const text = message === 'too_many_attempts'
+          ? 'Çok fazla yanlış kod denendi. Bir saat sonra tekrar dene.'
+          : 'Bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.';
+        setProblem(text);
+        AccessibilityInfo.announceForAccessibility(text);
       }
       setBusy(false);
     }
@@ -78,6 +80,7 @@ export default function WelcomeScreen() {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
+        style={styles.screen}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.container,
@@ -89,42 +92,43 @@ export default function WelcomeScreen() {
         </Text>
         <Text style={styles.subtitle}>Evin eksiklerini tek listede gör, aynı şeyi iki kişi almasın.</Text>
 
-        <Field
-          label="Adın"
-          hint="Ailen seni bu adla ve kendi mıknatıs renginle görecek."
-          trailing={preview}
-          value={name}
-          onChangeText={setName}
-          placeholder="Örn. Ayşe"
-          maxLength={20}
-          autoCapitalize="words"
-          textContentType="givenName"
-          containerStyle={styles.nameField}
-        />
-
-        {mode === 'join' && (
+        <View style={styles.note}>
           <Field
-            label="Davet kodu"
-            hint="Kodu aileyi kuran kişiden iste."
-            error={codeNotFound ? 'Bu kodla bir aile bulunamadı.' : undefined}
-            autoFocus
-            value={code}
-            onChangeText={(text) => {
-              setCode(text.toUpperCase().replace(NOT_IN_CODE, ''));
-              setCodeNotFound(false);
-            }}
-            placeholder="6 karakter"
-            maxLength={6}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            inputStyle={styles.codeInput}
-            containerStyle={styles.codeField}
+            label="Adın"
+            hint="Ailen seni bu adla ve kendi mıknatıs renginle görecek."
+            trailing={preview}
+            value={name}
+            onChangeText={setName}
+            placeholder="Örn. Ayşe"
+            maxLength={20}
+            autoCapitalize="words"
+            textContentType="givenName"
           />
-        )}
+
+          {mode === 'join' && (
+            <Field
+              label="Davet kodu"
+              hint="Kodu aileyi kuran kişiden iste."
+              error={codeNotFound ? 'Bu kodla bir aile bulunamadı.' : undefined}
+              autoFocus
+              value={code}
+              onChangeText={(text) => {
+                setCode(text.toUpperCase().replace(NOT_IN_CODE, ''));
+                setCodeNotFound(false);
+              }}
+              placeholder="6 karakter"
+              maxLength={6}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              inputStyle={styles.codeInput}
+            />
+          )}
+        </View>
 
         <View style={styles.flex} />
 
         <View style={styles.buttons}>
+          {problem && <Text style={styles.error}>{problem}</Text>}
           {mode === 'create' ? (
             <>
               <Button label="Aile kur" size="lg" disabled={!canCreate} onPress={() => submit('create')} />
@@ -155,14 +159,13 @@ type FieldProps = TextInputProps & {
   error?: string;
   trailing?: ReactNode;
   inputStyle?: StyleProp<TextStyle>;
-  containerStyle?: StyleProp<ViewStyle>;
 };
 
 // Etiketli yazı alanı (tasarım §5.6): odakta lacivert kenar; altında açıklama ya da hata.
-function Field({ label, hint, error, trailing, inputStyle, containerStyle, ...input }: FieldProps) {
+function Field({ label, hint, error, trailing, inputStyle, ...input }: FieldProps) {
   const [focused, setFocused] = useState(false);
   return (
-    <View style={[styles.field, containerStyle]}>
+    <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <View>
         <TextInput
@@ -204,7 +207,8 @@ function AppMark() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: { flexGrow: 1, paddingHorizontal: layout.screenX, backgroundColor: colors.door },
+  screen: { flex: 1, backgroundColor: colors.door },
+  container: { flexGrow: 1, width: '100%', maxWidth: 580, alignSelf: 'center', paddingHorizontal: layout.screenX },
   appMark: {
     width: 96,
     height: 96,
@@ -229,16 +233,16 @@ const styles = StyleSheet.create({
   appMarkLine: { height: 5, borderRadius: 3, backgroundColor: colors.noteLine },
   appMarkLineFirst: { backgroundColor: colors.navy },
   appMarkMagnet: { position: 'absolute', left: 32, top: 10 },
-  title: { ...type.welcomeTitle, color: colors.navy, marginTop: 24 },
-  subtitle: { ...type.body, color: colors.muted, marginTop: 10 },
-  field: { gap: 8 },
-  nameField: { marginTop: 32 },
-  codeField: { marginTop: 20 },
+  title: { ...type.welcomeTitle, color: colors.navy, marginTop: 18 },
+  subtitle: { ...type.body, color: colors.muted, marginTop: 8 },
+  note: { gap: 14, marginTop: 18, padding: 14, borderRadius: radius.note, backgroundColor: colors.paper, boxShadow: shadow.note },
+  field: { gap: 6 },
   label: { ...type.label, color: colors.ink },
   input: {
     fontFamily: type.body.fontFamily, // lineHeight yok: iOS'ta tek satırlı alanda yazıyı aşağı kaydırıyor
     fontSize: type.body.fontSize,
-    height: 56,
+    minHeight: 52,
+    paddingVertical: 10,
     paddingHorizontal: 16,
     borderWidth: 1.5,
     borderColor: colors.fieldBorder,
@@ -265,6 +269,6 @@ const styles = StyleSheet.create({
     borderColor: colors.fieldBorder,
   },
   hint: { ...type.helper, color: colors.muted },
-  error: { ...type.helper, color: colors.ink },
-  buttons: { gap: 12, marginTop: 24 },
+  error: { ...type.helper, color: colors.rust },
+  buttons: { gap: 8, marginTop: 18 },
 });

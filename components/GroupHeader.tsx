@@ -12,7 +12,9 @@ export function GroupHeader({ title, count, note, style }: GroupHeaderProps) {
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
-        <Text style={styles.count}>{count}</Text>
+        <View style={styles.countBadge}>
+          <Text style={styles.count}>{count}</Text>
+        </View>
       </View>
       {note && <Text style={styles.note}>{note}</Text>}
     </View>
@@ -24,13 +26,14 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
     paddingHorizontal: 2,
   },
-  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   title: { ...type.groupTitle, color: colors.navy },
-  count: { ...type.count, color: colors.muted },
+  countBadge: { minWidth: 23, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.secondary },
+  count: { ...type.count, color: colors.navy, textAlign: 'center' },
   note: { ...type.note, color: colors.muted },
 });

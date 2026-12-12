@@ -48,13 +48,32 @@ export default function FamilyScreen() {
   } else {
     content = (
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.inviteCard}>
-          <View style={styles.inviteMagnet}>
-            <Magnet size={32} color={magnetColor(member.user_id, members)} />
+        <View style={styles.membersSection}>
+          <GroupHeader title="Aile üyeleri" count={members.length} />
+          <View style={styles.membersCard}>
+            {members.map((m, index) => (
+              <View key={m.user_id} style={[styles.memberRow, index < members.length - 1 && styles.memberDivider]}>
+                <Magnet size={36} color={magnetColor(m.user_id, members)} initial={initialOf(m.name)} />
+                <Text style={styles.memberName}>{m.name}</Text>
+                {m.user_id === member.user_id && (
+                  <View style={styles.meTag}>
+                    <Text style={styles.meTagText}>Sen</Text>
+                  </View>
+                )}
+              </View>
+            ))}
           </View>
-          <Text style={styles.codeLabel}>Davet kodu</Text>
+        </View>
+
+        <View style={styles.inviteCard}>
+          <View style={styles.codeHeading}>
+            <View style={styles.codeIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Feather name="key" size={17} color={colors.navy} />
+            </View>
+            <Text style={styles.codeLabel} accessibilityRole="header">Davet kodu</Text>
+          </View>
           {/* Ekran okuyucu kodu harf harf okusun: "K 7 M 2 Q X". */}
-          <Text style={styles.code} selectable accessibilityLabel={code.split('').join(' ')}>
+          <Text style={styles.code} selectable adjustsFontSizeToFit numberOfLines={1} accessibilityLabel={code.split('').join(' ')}>
             {code}
           </Text>
           <Text style={styles.codeHint}>Kodu aile üyelerine gönder. Uygulamada “Davet koduyla katıl” deyip girsinler.</Text>
@@ -80,24 +99,6 @@ export default function FamilyScreen() {
             />
           </View>
         </View>
-
-        <View style={styles.membersSection}>
-          <GroupHeader title="Aile üyeleri" count={members.length} />
-          {/* Liste olduğu için eğik değil. */}
-          <View style={styles.membersCard}>
-            {members.map((m, index) => (
-              <View key={m.user_id} style={[styles.memberRow, index < members.length - 1 && styles.memberDivider]}>
-                <Magnet size={40} color={magnetColor(m.user_id, members)} initial={initialOf(m.name)} />
-                <Text style={styles.memberName}>{m.name}</Text>
-                {m.user_id === member.user_id && (
-                  <View style={styles.meTag}>
-                    <Text style={styles.meTagText}>Sen</Text>
-                  </View>
-                )}
-              </View>
-            ))}
-          </View>
-        </View>
       </ScrollView>
     );
   }
@@ -111,7 +112,7 @@ export default function FamilyScreen() {
           // Aile ekranı ilk ekran olarak açıldıysa (bağlantıyla, ileride bildirimle) geride liste yok: listeye geç.
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           style={({ pressed }) => [styles.backLink, pressed && styles.pressed]}>
-          <Feather name="chevron-left" size={26} color={colors.navy} />
+          <Feather name="arrow-left" size={19} color={colors.navy} />
           <Text style={styles.backText}>Liste</Text>
         </Pressable>
         <Text style={styles.title} accessibilityRole="header">
@@ -125,43 +126,37 @@ export default function FamilyScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  screen: { flex: 1, backgroundColor: colors.door },
-  // Tasarımda başlık altı 16 + liste üstü 8. Kartın mıknatısı 14 yukarı taşıyor ve ScrollView kenarından
-  // taşanı keser; bu yüzden boşluğun çoğu ScrollView'un içine alındı (toplam yine 24).
-  header: { alignItems: 'flex-start', gap: 4, paddingHorizontal: layout.screenX, paddingBottom: 2 },
-  backLink: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 44, paddingRight: 8, marginLeft: -6 },
+  screen: { flex: 1, width: '100%', maxWidth: 580, alignSelf: 'center', backgroundColor: colors.door },
+  header: { alignItems: 'flex-start', gap: 10, paddingHorizontal: layout.screenX, paddingBottom: 6 },
+  backLink: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.button, backgroundColor: colors.paperSoft },
   backText: { ...type.label, color: colors.navy },
   title: { ...type.screenTitle, color: colors.navy },
-  content: { gap: 28, paddingHorizontal: layout.screenX, paddingTop: 22 },
+  content: { gap: 14, paddingHorizontal: layout.screenX, paddingTop: 12 },
   inviteCard: {
-    alignItems: 'center',
-    gap: 12,
-    paddingTop: 28,
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-    backgroundColor: colors.paper,
+    gap: 8,
+    padding: 15,
+    backgroundColor: colors.secondary,
     borderRadius: radius.note,
-    boxShadow: shadow.noteLg,
-    transform: [{ rotate: '-0.4deg' }],
   },
-  inviteMagnet: { position: 'absolute', top: -14, left: '50%', marginLeft: -16 },
-  codeLabel: { ...type.person, color: colors.muted, textAlign: 'center' },
-  code: { ...type.inviteCode, color: colors.navy, paddingLeft: 6, textAlign: 'center' }, // paddingLeft: harf aralığı sağa kaydırmasın
-  codeHint: { ...type.caption, color: colors.muted, textAlign: 'center' },
-  codeButtons: { flexDirection: 'row', gap: 12, alignSelf: 'stretch', marginTop: 4 },
+  codeHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  codeIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper },
+  codeLabel: { ...type.label, color: colors.navy, flexShrink: 1 },
+  code: { ...type.inviteCode, fontSize: 38, lineHeight: 44, color: colors.navy },
+  codeHint: { ...type.helper, color: colors.muted },
+  codeButtons: { flexDirection: 'row', gap: 8, alignSelf: 'stretch', marginTop: 4 },
   membersSection: { gap: 10 },
   membersCard: { backgroundColor: colors.paper, borderRadius: radius.note, boxShadow: shadow.note },
   memberRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    minHeight: 68,
+    minHeight: 59,
     paddingVertical: 12,
     paddingHorizontal: 16,
   },
   memberDivider: { borderBottomWidth: 1, borderBottomColor: colors.line },
   memberName: { ...type.member, color: colors.ink, flex: 1, minWidth: 0 },
-  meTag: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.round, backgroundColor: colors.navySoft },
+  meTag: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.round, backgroundColor: colors.secondary },
   meTagText: { ...type.tag, color: colors.navy },
   pressed: { opacity: pressedOpacity },
 });

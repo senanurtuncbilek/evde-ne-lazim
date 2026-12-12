@@ -1,15 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert } from 'react-native';
 
 import { DONE_VISIBILITY_MS, Item, ItemAction, Member, transitionFor } from '@/lib/items';
 import { supabase } from '@/lib/supabase';
 
 // Sunucudaki aile verisi. react-query sonucu hafızada tutar; değişiklikten sonra listeyi yeniden çeker.
 const ITEMS_PAGE_SIZE = 500;
-
-function showSaveError() {
-  Alert.alert('Kaydedilemedi', 'İnternet bağlantını kontrol edip tekrar dene.');
-}
 
 export function useItems(familyId: string) {
   return useQuery({
@@ -42,9 +37,12 @@ export function useItems(familyId: string) {
   });
 }
 
+// staleTime: veri bu süre boyunca taze sayılır; ekran yeniden açılınca tekrar çekilmez (wattupp'taki kalıp).
+// Aşağı çekip yenileme (refetch) ve değişiklik sonrası yenileme (invalidate) bu süreyi beklemez.
 export function useMembers(familyId: string) {
   return useQuery({
     queryKey: ['members', familyId],
+    staleTime: 30_000, // liste ve Aile ekranı aynı veriyi kullanıyor; her açılışta yeniden çekilmesin
     queryFn: async () => {
       const { data, error } = await supabase
         .from('members')
@@ -60,6 +58,7 @@ export function useMembers(familyId: string) {
 export function useInviteCode(familyId: string) {
   return useQuery({
     queryKey: ['family', familyId],
+    staleTime: Infinity, // davet kodu hiç değişmez
     queryFn: async () => {
       const { data, error } = await supabase
         .from('families')
@@ -79,13 +78,13 @@ export function useAddItem(familyId: string) {
       const { error } = await supabase.from('items').insert({ family_id: familyId, name: name.trim() });
       if (error) throw error;
     },
-    onError: showSaveError,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['items', familyId] }),
   });
 }
 
 export function useItemAction(familyId: string, me: string) {
   const queryClient = useQueryClient();
+  const queryKey = ['items', familyId];
   return useMutation({
     mutationFn: async ({ id, action }: { id: string; action: ItemAction }) => {
       const { from, patch } = transitionFor(action, me, new Date());
@@ -93,7 +92,20 @@ export function useItemAction(familyId: string, me: string) {
       const { error } = await supabase.from('items').update(patch).eq('id', id).eq('status', from);
       if (error) throw error;
     },
-    onError: showSaveError,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['items', familyId] }),
+    // Kart sunucuyu beklemeden (her dokunuşta ~0,3–0,8 sn) hemen yeni bölümüne geçer.
+    onMutate: async ({ id, action }) => {
+      await queryClient.cancelQueries({ queryKey }); // yoldaki eski liste yeni hâlin üstüne yazmasın
+      const previous = queryClient.getQueryData<Item[]>(queryKey);
+      const { patch } = transitionFor(action, me, new Date());
+      queryClient.setQueryData<Item[]>(queryKey, (items) =>
+        items?.map((item) => (item.id === id ? { ...item, ...patch } : item))
+      );
+      return { previous };
+    },
+    // Kaydedilemediyse eski hâline döner. Sadece yeniden çekmeye güvenilmez: internet yoksa o da başarısız olur.
+    onError: (_error, _variables, onMutateResult) => {
+      queryClient.setQueryData(queryKey, onMutateResult?.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 }

@@ -66,34 +66,35 @@ as $$
   select family_id from public.members where user_id = auth.uid()
 $$;
 
+-- (select …): fonksiyon her satır için değil, sorgu başına bir kez çalışır (Supabase RLS performans önerisi).
 create policy "Kendi aileni görürsün" on public.families
   for select to authenticated
-  using (id = public.my_family_id());
+  using (id = (select public.my_family_id()));
 
 create policy "Kendi ailenin üyelerini görürsün" on public.members
   for select to authenticated
-  using (family_id = public.my_family_id());
+  using (family_id = (select public.my_family_id()));
 
 create policy "Kendi ailenin ürünlerini görürsün" on public.items
   for select to authenticated
-  using (family_id = public.my_family_id());
+  using (family_id = (select public.my_family_id()));
 
 -- Yeni ürün her zaman "Alınacak" başlar, kimseye ait değildir.
 create policy "Kendi ailene ürün eklersin" on public.items
   for insert to authenticated
-  with check (family_id = public.my_family_id() and status = 'todo' and by_user is null);
+  with check (family_id = (select public.my_family_id()) and status = 'todo' and by_user is null);
 
 -- Ürün başka aileye taşınamaz; "alan kişi" sadece bu ailenin bir üyesi olabilir.
 create policy "Kendi ailenin ürünlerini güncellersin" on public.items
   for update to authenticated
-  using (family_id = public.my_family_id())
+  using (family_id = (select public.my_family_id()))
   with check (
-    family_id = public.my_family_id()
+    family_id = (select public.my_family_id())
     and (
       items.by_user is null
       or exists (
         select 1 from public.members m
-        where m.user_id = items.by_user and m.family_id = public.my_family_id()
+        where m.user_id = items.by_user and m.family_id = (select public.my_family_id())
       )
     )
   );

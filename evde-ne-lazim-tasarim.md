@@ -1,5 +1,9 @@
 # Evde Ne Lazım? — Arayüz uygulama dosyası
 
+> **Güncel görünüm (2026-12-12, Sena onayı):** Ekranların görünümü "Kapı Notları" olarak değişti. Renk, yazı ve ölçülerin
+> geçerli kaynağı artık `constants/theme.ts`. Bu dosyadaki görsel değerler (§2–§6, §9, §12'deki ölçüler) eski tasarıma ait.
+> İş kuralları (§7), erişilebilirlik ilkeleri (§8) ve metinler, kodda değiştirilmedikçe geçerli.
+
 > **Claude Code için:** Bu dosya, "Evde Ne Lazım?" mobil uygulamasının onaylanmış arayüz tasarımını React Native (Expo) ile birebir uygulamak için gereken her şeyi içerir. Baştan sona oku, sonra **§11 Uygulama sırası**'ndaki adımları sırayla uygula. Her adımın sonunda `npx tsc --noEmit` çalıştır.
 >
 > - **Görsel referans:** `evde-ne-lazim-ekranlar.html` (bu dosyanın yanında). Ölçüler bu dosyayla çelişirse **bu dosya geçerlidir**.

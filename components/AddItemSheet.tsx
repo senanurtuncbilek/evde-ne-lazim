@@ -1,14 +1,17 @@
+import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { colors, layout, radius, type } from '@/constants/theme';
+import { colors, layout, pressedOpacity, radius, touch, type } from '@/constants/theme';
 
 // onAdd: ürün eklendiyse true, zaten listedeyse false döner (o zaman pencere açık kalır).
 type AddItemSheetProps = { visible: boolean; onClose: () => void; onAdd: (name: string) => boolean };
 
 // "Ürün ekle" alt penceresi: Modal + KeyboardAvoidingView, yazı alanı otomatik açılır.
 export function AddItemSheet({ visible, onClose, onAdd }: AddItemSheetProps) {
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
   const [focused, setFocused] = useState(false);
   const [duplicate, setDuplicate] = useState(false);
@@ -17,6 +20,7 @@ export function AddItemSheet({ visible, onClose, onAdd }: AddItemSheetProps) {
   const close = () => {
     setName('');
     setDuplicate(false);
+    setFocused(false);
     onClose();
   };
 
@@ -29,11 +33,20 @@ export function AddItemSheet({ visible, onClose, onAdd }: AddItemSheetProps) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Kapat" style={styles.backdrop} onPress={close} />
-        <View style={styles.sheet} accessibilityViewIsModal>
-          <View style={styles.grabber} />
-          <Text style={styles.title}>Ne lazım?</Text>
-          <View style={styles.row}>
+        <Pressable accessible={false} importantForAccessibility="no" style={styles.backdrop} onPress={close} />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + layout.bottomExtra }]} accessibilityViewIsModal>
+          <View style={styles.header}>
+            <Text style={styles.title} accessibilityRole="header">Ne lazım?</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kapat"
+              onPress={close}
+              style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+              <Feather name="x" size={21} color={colors.navy} />
+            </Pressable>
+          </View>
+          <View style={styles.field}>
+            <Text style={styles.label}>Ürün adı</Text>
             <TextInput
               autoFocus
               value={name}
@@ -44,22 +57,16 @@ export function AddItemSheet({ visible, onClose, onAdd }: AddItemSheetProps) {
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               onSubmitEditing={add}
-              placeholder="Örn. süt, ekmek"
+              placeholder="Örn. zeytin"
               placeholderTextColor={colors.muted}
               maxLength={40}
               returnKeyType="done"
-              accessibilityLabel="Ne lazım?"
+              accessibilityLabel="Ürün adı"
               style={[styles.input, focused && styles.inputFocused]}
             />
-            <Button
-              label="Ekle"
-              disabled={!canAdd}
-              onPress={add}
-              style={styles.addButton}
-              labelStyle={type.buttonLg}
-            />
           </View>
-          {duplicate && <Text style={styles.duplicate}>Bu zaten listede.</Text>}
+          {duplicate && <Text style={styles.duplicate} accessibilityRole="alert" accessibilityLiveRegion="polite">Bu zaten listede.</Text>}
+          <Button label="Listeye ekle" size="lg" disabled={!canAdd} onPress={add} />
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -71,22 +78,26 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: colors.scrim },
   sheet: {
     gap: 12,
-    paddingTop: 10,
+    paddingTop: 12,
     paddingHorizontal: layout.screenX,
-    paddingBottom: 20,
+    width: '100%',
+    maxWidth: 580,
+    alignSelf: 'center',
     backgroundColor: colors.paper,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
   },
-  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.grabber },
-  title: { ...type.sheetTitle, color: colors.navy },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  title: { ...type.sheetTitle, color: colors.navy, flexShrink: 1 },
+  close: { width: touch.headerButton, height: touch.headerButton, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.secondary },
+  pressed: { opacity: pressedOpacity },
+  field: { gap: 6 },
+  label: { ...type.label, color: colors.navy },
   input: {
     fontFamily: type.body.fontFamily, // lineHeight yok: iOS'ta tek satırlı alanda yazıyı aşağı kaydırıyor
     fontSize: type.body.fontSize,
-    flex: 1,
-    minWidth: 0,
-    height: 56,
+    minHeight: 50,
+    paddingVertical: 10,
     paddingHorizontal: 16,
     borderWidth: 1.5,
     borderColor: colors.fieldBorder,
@@ -95,6 +106,5 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   inputFocused: { borderWidth: 2, borderColor: colors.navy },
-  addButton: { minHeight: 56, paddingHorizontal: 22, borderRadius: radius.field },
-  duplicate: { ...type.helper, color: colors.muted },
+  duplicate: { ...type.helper, color: colors.rust },
 });

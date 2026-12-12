@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Magnet, magnetColor } from '@/components/Magnet';
-import { colors, radius, shadow, tilts, type } from '@/constants/theme';
+import { colors, radius, type } from '@/constants/theme';
 import { byLabel, initialOf, Item, ItemAction, Member } from '@/lib/items';
 
 type ItemCardProps = {
@@ -10,25 +10,17 @@ type ItemCardProps = {
   me: string;
   members: Member[];
   onAction: (action: ItemAction) => void;
+  disabled?: boolean; // internet yokken butonlar kapalı
 };
 
-// Not eğimi id'den sabit seçilir: aynı ürün her seferinde aynı açıyla durur, liste değişince notlar zıplamaz.
-function tiltFor(id: string) {
-  let sum = 0;
-  for (let i = 0; i < id.length; i++) sum += id.charCodeAt(i);
-  return tilts[sum % tilts.length];
-}
-
-// Kapıdaki not; görünüşü ürünün durumuna göre değişir (Alınacak / Alıyorum / Alındı).
-export function ItemCard({ item, me, members, onAction }: ItemCardProps) {
-  const label = byLabel(item, me, members); // "Mehmet alıyor", "Sen aldın"…
-  const tilt = { transform: [{ rotate: `${tiltFor(item.id)}deg` }] };
+export function ItemCard({ item, me, members, onAction, disabled }: ItemCardProps) {
+  const label = byLabel(item, me, members);
 
   if (item.status === 'todo') {
     return (
-      <View style={[styles.note, tilt, styles.todo]}>
+      <View style={[styles.row, styles.todo]}>
         <Text style={styles.name}>{item.name}</Text>
-        <Button label="Ben alırım" accessibilityLabel={`${item.name} için ben alırım`} onPress={() => onAction('claim')} />
+        <Button label="Ben alırım" variant="soft" accessibilityLabel={`${item.name} için ben alırım`} disabled={disabled} onPress={() => onAction('claim')} />
       </View>
     );
   }
@@ -36,42 +28,47 @@ export function ItemCard({ item, me, members, onAction }: ItemCardProps) {
   if (item.status === 'doing') {
     const by = members.find((m) => m.user_id === item.by_user);
     return (
-      <View style={[styles.note, tilt, styles.doing]}>
-        <View style={styles.magnet}>
+      <View style={[styles.row, styles.note]}>
+        <View style={styles.assignee}>
           <Magnet size={30} color={magnetColor(item.by_user, members)} initial={by && initialOf(by.name)} />
+          <View style={styles.product}>
+            <Text style={styles.itemName}>{item.name}</Text>
+            <Text style={styles.person}>{label}</Text>
+          </View>
         </View>
-        <View style={styles.doingTexts}>
-          <Text style={styles.nameInColumn}>{item.name}</Text>
-          <Text style={styles.person}>{label}</Text>
+        <View style={styles.actions}>
+          <Button
+            label="Vazgeç"
+            variant="textMuted"
+            size="text"
+            accessibilityLabel={`${item.name} için vazgeç`}
+            disabled={disabled}
+            onPress={() => onAction('cancel')}
+          />
+          <Button
+            label="Aldım"
+            variant="soft"
+            accessibilityLabel={`${item.name} için aldım`}
+            disabled={disabled}
+            onPress={() => onAction('bought')}
+          />
         </View>
-        <Button
-          label="Vazgeç"
-          variant="textMuted"
-          size="text"
-          accessibilityLabel={`${item.name} için vazgeç`}
-          onPress={() => onAction('cancel')}
-        />
-        <Button
-          label="Aldım"
-          accessibilityLabel={`${item.name} için aldım`}
-          onPress={() => onAction('bought')}
-          style={styles.boughtButton}
-        />
       </View>
     );
   }
 
   return (
-    <View style={styles.done}>
-      <View style={styles.doneTexts}>
+    <View style={[styles.row, styles.note]}>
+      <View style={styles.product}>
         <Text style={styles.doneName}>{item.name}</Text>
-        <Text style={styles.doneBy}>{label}</Text>
+        <Text style={styles.person}>{label}</Text>
       </View>
       <Button
         label="Geri al"
         variant="text"
         size="text"
         accessibilityLabel={`${item.name} için geri al`}
+        disabled={disabled}
         onPress={() => onAction('undo')}
       />
     </View>
@@ -79,35 +76,14 @@ export function ItemCard({ item, me, members, onAction }: ItemCardProps) {
 }
 
 const styles = StyleSheet.create({
-  note: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.paper,
-    borderRadius: radius.note,
-    boxShadow: shadow.note,
-  },
-  todo: { gap: 12, minHeight: 64, paddingVertical: 8, paddingRight: 8, paddingLeft: 16 },
-  doing: { gap: 6, minHeight: 76, paddingVertical: 10, paddingRight: 8, paddingLeft: 18 },
-  magnet: { position: 'absolute', left: -6, top: -10 },
-  name: { ...type.item, color: colors.ink, flex: 1, minWidth: 0 },
-  doingTexts: { flex: 1, minWidth: 0, gap: 2 },
-  nameInColumn: { ...type.item, color: colors.ink },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  todo: { minHeight: 53, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line, paddingVertical: 4 },
+  note: { minHeight: 55, flexWrap: 'wrap', borderRadius: radius.button, backgroundColor: colors.paperSoft, paddingLeft: 11, paddingRight: 7, paddingVertical: 5 },
+  assignee: { flex: 1, flexBasis: 125, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
+  product: { flex: 1, minWidth: 0 },
+  name: { ...type.item, color: colors.navy, flex: 1, minWidth: 0 },
+  itemName: { ...type.item, color: colors.navy },
   person: { ...type.person, color: colors.muted },
-  boughtButton: { paddingHorizontal: 16 },
-  done: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 60,
-    paddingVertical: 6,
-    paddingRight: 6,
-    paddingLeft: 16,
-    backgroundColor: colors.paperDone,
-    borderWidth: 1,
-    borderColor: colors.lineDone,
-    borderRadius: radius.note,
-  },
-  doneTexts: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
-  doneName: { ...type.itemDone, color: colors.inkDone, textDecorationLine: 'line-through' },
-  doneBy: { ...type.helper, color: colors.inkDone },
+  doneName: { ...type.itemDone, color: colors.muted, textDecorationLine: 'line-through' },
 });
