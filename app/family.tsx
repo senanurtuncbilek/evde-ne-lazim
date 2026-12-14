@@ -95,7 +95,7 @@ export default function FamilyScreen() {
               icon="share"
               size="invite"
               style={styles.flex}
-              onPress={() => Share.share({ message: `Evde Ne Lazım? uygulamasında ailemize katıl. Davet kodu: ${code}` })}
+              onPress={() => Share.share({ message: `Eve Ne Lazım? uygulamasında ailemize katıl. Davet kodu: ${code}` })}
             />
           </View>
         </View>

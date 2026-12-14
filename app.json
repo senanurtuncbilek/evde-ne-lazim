@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Evde Ne Lazım?",
-    "slug": "evde-ne-lazim",
+    "name": "Eve Ne Lazım?",
+    "slug": "eve-ne-lazim",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",

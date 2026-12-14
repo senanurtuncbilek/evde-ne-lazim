@@ -88,7 +88,7 @@ export default function WelcomeScreen() {
         ]}>
         <AppMark />
         <Text style={styles.title} accessibilityRole="header">
-          Evde Ne Lazım?
+          Eve Ne Lazım?
         </Text>
         <Text style={styles.subtitle}>Evin eksiklerini tek listede gör, aynı şeyi iki kişi almasın.</Text>
 

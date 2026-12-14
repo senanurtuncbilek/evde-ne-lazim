@@ -185,7 +185,7 @@ export default function ListScreen() {
           <View style={styles.brandIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Feather name="file-text" size={16} color={colors.onNavy} />
           </View>
-          <Text style={styles.brandText}>Evde Ne Lazım?</Text>
+          <Text style={styles.brandText}>Eve Ne Lazım?</Text>
         </View>
         <Button
           label="Aile"
