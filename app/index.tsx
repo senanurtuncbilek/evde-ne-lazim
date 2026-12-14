@@ -52,7 +52,9 @@ export default function ListScreen() {
   const itemAction = useItemAction(member.family_id, member.user_id);
   const offline = useNetInfo().isConnected === false; // henüz bilinmiyorsa (null) bağlı sayılır
 
-  const now = Date.now();
+  // 24 saat, listenin sunucudan geldiği andan sayılır (sunucu da o anda süzer).
+  // Date.now() ekran her çizildiğinde farklı sonuç verirdi; React buna izin vermiyor.
+  const now = itemsQuery.dataUpdatedAt;
   const items = (itemsQuery.data ?? []).filter((item) => isVisible(item, now));
   const members = membersQuery.data ?? [];
   const remaining = items.filter((item) => item.status === 'todo').length;

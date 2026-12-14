@@ -1,3 +1,4 @@
+/// <reference types="node" /> // TypeScript 6 Node tiplerini kendiliğinden eklemiyor
 // Ürün kurallarının kontrolü: buton geçişleri, kişi etiketleri ve 24 saat filtresi.
 // Çalıştırma: npm test (Node 24 TypeScript'i doğrudan çalıştırır)
 import assert from 'node:assert/strict';
