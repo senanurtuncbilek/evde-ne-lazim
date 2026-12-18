@@ -13,8 +13,9 @@ import { ErrorView } from '@/components/ErrorView';
 import { GroupHeader } from '@/components/GroupHeader';
 import { ItemCard } from '@/components/ItemCard';
 import { colors, layout, pressedOpacity, radius, type } from '@/constants/theme';
-import { useAddItem, useItemAction, useItems, useLiveFamily, useMembers } from '@/hooks/useFamilyData';
+import { STALE, useAddItem, useItemAction, useItems, useLiveFamily, useMembers } from '@/hooks/useFamilyData';
 import { isDuplicate, isVisible, Item, ItemStatus, Member } from '@/lib/items';
+import { registerForPush } from '@/lib/notifications';
 import { useSessionStore } from '@/store/sessionStore';
 
 const SECTION_TITLES: Record<ItemStatus, string> = {
@@ -53,6 +54,11 @@ export default function ListScreen() {
   const itemAction = useItemAction(member.family_id, member.user_id);
   const offline = useNetInfo().isConnected === false; // henüz bilinmiyorsa (null) bağlı sayılır
 
+  // Liste ilk açıldığında bildirim izni istenir. Olmazsa (izin yok, simülatör, Android'de Expo Go) uygulama çalışmaya devam eder.
+  useEffect(() => {
+    registerForPush().catch((error) => console.warn('Bildirim kaydı yapılamadı:', error?.message ?? error));
+  }, []);
+
   // 24 saat, listenin sunucudan geldiği andan sayılır (sunucu da o anda süzer).
   // Date.now() ekran her çizildiğinde farklı sonuç verirdi; React buna izin vermiyor.
   const now = itemsQuery.dataUpdatedAt;
@@ -78,11 +84,13 @@ export default function ListScreen() {
   // Bağlantı gidince eldeki liste ekranda kalır (markette çekmese de okunur); sorunu bu şerit söyler.
   const problem = offline
     ? 'İnternet yok. Liste son hâliyle duruyor, bağlantı gelince yenilenir.'
-    : addItem.isError || itemAction.isError
-      ? 'Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.'
-      : itemsQuery.isRefetchError || membersQuery.isRefetchError
-        ? 'Liste güncellenemedi. İnternet bağlantını kontrol et.'
-        : null;
+    : itemAction.error?.message === STALE
+      ? 'Bu ürünü az önce başka biri değiştirdi. Liste güncellendi.'
+      : addItem.isError || itemAction.isError
+        ? 'Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.'
+        : itemsQuery.isRefetchError || membersQuery.isRefetchError
+          ? 'Liste güncellenemedi. İnternet bağlantını kontrol et.'
+          : null;
   useEffect(() => {
     if (problem) AccessibilityInfo.announceForAccessibility(problem); // ekran okuyucu da duysun
   }, [problem]);
@@ -158,7 +166,10 @@ export default function ListScreen() {
               me={member.user_id}
               members={members}
               disabled={offline}
-              onAction={(action) => itemAction.mutate({ id: item.id, action }, { onSuccess: playMagnet })}
+              onAction={(action) => {
+                addItem.reset(); // yeni bir işlem eski "Kaydedilemedi" uyarısını siler
+                itemAction.mutate({ id: item.id, action }, { onSuccess: playMagnet });
+              }}
             />
           </View>
         )}
@@ -193,14 +204,14 @@ export default function ListScreen() {
           icon="users"
           variant="soft"
           style={styles.familyButton}
-          accessibilityLabel={'Aile, ' + members.length + ' kişi'}
+          accessibilityLabel={members.length ? `Aile, ${members.length} kişi` : 'Aile'}
           onPress={goToFamily}
         />
       </View>
 
       {problem && (
         <View style={styles.problem}>
-          <Feather name="wifi-off" size={16} color={colors.rust} />
+          <Feather name={offline ? 'wifi-off' : 'alert-circle'} size={16} color={colors.rust} />
           <Text style={styles.problemText}>{problem}</Text>
         </View>
       )}
@@ -213,10 +224,22 @@ export default function ListScreen() {
 
       <AddItemSheet
         visible={adding}
-        onClose={() => setAdding(false)}
-        onAdd={(name) => {
+        saving={addItem.isPending}
+        failed={addItem.isError}
+        onClose={() => {
+          addItem.reset(); // pencere kapanınca hata listeye taşınmasın
+          setAdding(false);
+        }}
+        onAdd={(name, close) => {
           if (isDuplicate(name, items)) return false;
-          addItem.mutate(name, { onSuccess: playMagnet });
+          itemAction.reset();
+          // Pencere ancak kayıt başarılı olunca kapanır; olmazsa yazılan ad kaybolmaz.
+          addItem.mutate(name, {
+            onSuccess: () => {
+              playMagnet();
+              close();
+            },
+          });
           return true;
         }}
       />

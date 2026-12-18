@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Storage from 'expo-sqlite/kv-store';
 import { useEffect } from 'react';
 
 import { DONE_VISIBILITY_MS, Item, ItemAction, Member, transitionFor } from '@/lib/items';
@@ -7,19 +8,46 @@ import { supabase } from '@/lib/supabase';
 // Sunucudaki aile verisi. react-query sonucu hafızada tutar; değişiklikten sonra listeyi yeniden çeker.
 const ITEMS_PAGE_SIZE = 500;
 
+// Son gelen veri telefona da yazılır: uygulama çekmeyen bir yerde sıfırdan açılınca liste yine görünür.
+// initialData ekranı hemen doldurur; internet varsa react-query arkasından yenisini çeker.
+function saved<T>(key: string) {
+  const read = () => {
+    const raw = Storage.getItemSync(key);
+    return raw ? (JSON.parse(raw) as { at: number; data: T }) : undefined;
+  };
+  return {
+    initialData: () => read()?.data,
+    initialDataUpdatedAt: () => read()?.at,
+    save: (data: T) => {
+      Storage.setItemSync(key, JSON.stringify({ at: Date.now(), data }));
+      return data;
+    },
+  };
+}
+
 // Canlı güncelleme: ailenin ürün ya da üye tablosunda bir değişiklik olunca sunucu haber verir, liste yeniden çekilir.
 // Supabase bu haberi aile kilitlerine (RLS) göre süzer: başka bir ailenin değişikliği buraya gelmez.
 export function useLiveFamily(familyId: string) {
   const queryClient = useQueryClient();
   useEffect(() => {
     const filter = `family_id=eq.${familyId}`;
+    const refetchAll = () => {
+      queryClient.invalidateQueries({ queryKey: ['items', familyId] });
+      queryClient.invalidateQueries({ queryKey: ['members', familyId] });
+    };
+    let firstJoin = true;
     const channel = supabase
       .channel(`family-${familyId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter }, () =>
         queryClient.invalidateQueries({ queryKey: ['items', familyId] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter }, () =>
         queryClient.invalidateQueries({ queryKey: ['members', familyId] }))
-      .subscribe();
+      // Bağlantı kopup geri gelince kanal yeniden katılır; aradaki haberler kaçmış olabilir, liste yeniden çekilir.
+      .subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return;
+        if (!firstJoin) refetchAll();
+        firstJoin = false;
+      });
     return () => {
       supabase.removeChannel(channel);
     };
@@ -27,8 +55,10 @@ export function useLiveFamily(familyId: string) {
 }
 
 export function useItems(familyId: string) {
+  const { save, ...initial } = saved<Item[]>(`cache:items:${familyId}`);
   return useQuery({
     queryKey: ['items', familyId],
+    ...initial,
     queryFn: async ({ signal }) => {
       const cutoff = new Date(Date.now() - DONE_VISIBILITY_MS).toISOString();
       const items: Item[] = [];
@@ -52,7 +82,7 @@ export function useItems(familyId: string) {
         total = count ?? total;
       }
 
-      return items;
+      return save(items);
     },
   });
 }
@@ -60,8 +90,10 @@ export function useItems(familyId: string) {
 // staleTime: veri bu süre boyunca taze sayılır; ekran yeniden açılınca tekrar çekilmez (wattupp'taki kalıp).
 // Aşağı çekip yenileme (refetch) ve değişiklik sonrası yenileme (invalidate) bu süreyi beklemez.
 export function useMembers(familyId: string) {
+  const { save, ...initial } = saved<Member[]>(`cache:members:${familyId}`);
   return useQuery({
     queryKey: ['members', familyId],
+    ...initial,
     staleTime: 30_000, // liste ve Aile ekranı aynı veriyi kullanıyor; her açılışta yeniden çekilmesin
     queryFn: async () => {
       const { data, error } = await supabase
@@ -70,14 +102,16 @@ export function useMembers(familyId: string) {
         .eq('family_id', familyId)
         .order('created_at');
       if (error) throw error;
-      return data as Member[];
+      return save(data as Member[]);
     },
   });
 }
 
 export function useInviteCode(familyId: string) {
+  const { save, ...initial } = saved<string>(`cache:invite:${familyId}`);
   return useQuery({
     queryKey: ['family', familyId],
+    ...initial,
     staleTime: Infinity, // davet kodu hiç değişmez
     queryFn: async () => {
       const { data, error } = await supabase
@@ -86,19 +120,27 @@ export function useInviteCode(familyId: string) {
         .eq('id', familyId)
         .single();
       if (error) throw error;
-      return data.invite_code as string;
+      return save(data.invite_code as string);
     },
   });
+}
+
+// Üst üste dokunuşlarda liste, son işlem bitince bir kez yeniden çekilir. Erken çekilen liste,
+// henüz kaydedilmemiş bir sonraki dokunuşun ekrandaki hâlini geri alırdı (react-query'nin önerdiği kalıp).
+function refetchWhenLast(queryClient: ReturnType<typeof useQueryClient>, familyId: string) {
+  const queryKey = ['items', familyId];
+  if (queryClient.isMutating({ mutationKey: queryKey }) === 1) queryClient.invalidateQueries({ queryKey });
 }
 
 export function useAddItem(familyId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: ['items', familyId],
     mutationFn: async (name: string) => {
       const { error } = await supabase.from('items').insert({ family_id: familyId, name: name.trim() });
       if (error) throw error;
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['items', familyId] }),
+    onSettled: () => refetchWhenLast(queryClient, familyId),
   });
 }
 
@@ -106,10 +148,13 @@ export function useItemAction(familyId: string, me: string) {
   const queryClient = useQueryClient();
   const queryKey = ['items', familyId];
   return useMutation({
+    mutationKey: queryKey,
     mutationFn: async ({ id, action }: { id: string; action: ItemAction }) => {
       const { from, patch } = transitionFor(action, me, new Date());
-      // Ürün bu arada başkası tarafından değiştirildiyse hiçbir satır güncellenmez; liste yeniden çekilince görünür.
-      const { error } = await supabase.from('items').update(patch).eq('id', id).eq('status', from);
+      // Ürün bu arada başkası tarafından değiştirildiyse hiçbir satır güncellenmez: kart eski yerine döner,
+      // şerit "başkası değiştirdi" der (STALE). Sunucunun geçiş denetimi de aynı durumu bildirir.
+      const { data, error } = await supabase.from('items').update(patch).eq('id', id).eq('status', from).select('id');
+      if (error?.message === 'invalid_transition' || (!error && data.length === 0)) throw new Error(STALE);
       if (error) throw error;
     },
     // Kart sunucuyu beklemeden (her dokunuşta ~0,3–0,8 sn) hemen yeni bölümüne geçer.
@@ -126,6 +171,8 @@ export function useItemAction(familyId: string, me: string) {
     onError: (_error, _variables, onMutateResult) => {
       queryClient.setQueryData(queryKey, onMutateResult?.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+    onSettled: () => refetchWhenLast(queryClient, familyId),
   });
 }
+
+export const STALE = 'stale';

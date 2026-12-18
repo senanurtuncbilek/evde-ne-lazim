@@ -1,17 +1,23 @@
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { colors, layout, pressedOpacity, radius, touch, type } from '@/constants/theme';
+import { useBottomInset } from '@/hooks/useBottomInset';
 
-// onAdd: ürün eklendiyse true, zaten listedeyse false döner (o zaman pencere açık kalır).
-type AddItemSheetProps = { visible: boolean; onClose: () => void; onAdd: (name: string) => boolean };
+// onAdd: zaten listedeyse false döner. Değilse kaydı başlatır ve kayıt başarılı olunca close'u çağırır.
+type AddItemSheetProps = {
+  visible: boolean;
+  saving: boolean;
+  failed: boolean;
+  onClose: () => void;
+  onAdd: (name: string, close: () => void) => boolean;
+};
 
 // "Ürün ekle" alt penceresi: Modal + KeyboardAvoidingView, yazı alanı otomatik açılır.
-export function AddItemSheet({ visible, onClose, onAdd }: AddItemSheetProps) {
-  const insets = useSafeAreaInsets();
+export function AddItemSheet({ visible, saving, failed, onClose, onAdd }: AddItemSheetProps) {
+  const bottomInset = useBottomInset();
   const [name, setName] = useState('');
   const [focused, setFocused] = useState(false);
   const [duplicate, setDuplicate] = useState(false);
@@ -25,16 +31,15 @@ export function AddItemSheet({ visible, onClose, onAdd }: AddItemSheetProps) {
   };
 
   const add = () => {
-    if (!canAdd) return;
-    if (onAdd(name)) close();
-    else setDuplicate(true);
+    if (!canAdd || saving) return;
+    if (!onAdd(name, close)) setDuplicate(true);
   };
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable accessible={false} importantForAccessibility="no" style={styles.backdrop} onPress={close} />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + layout.bottomExtra }]} accessibilityViewIsModal>
+        <View style={[styles.sheet, { paddingBottom: bottomInset + layout.bottomExtra }]} accessibilityViewIsModal>
           <View style={styles.header}>
             <Text style={styles.title} accessibilityRole="header">Ne lazım?</Text>
             <Pressable
@@ -57,7 +62,7 @@ export function AddItemSheet({ visible, onClose, onAdd }: AddItemSheetProps) {
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               onSubmitEditing={add}
-              placeholder="Örn. zeytin"
+              placeholder="Örn. süt, ekmek"
               placeholderTextColor={colors.muted}
               maxLength={40}
               returnKeyType="done"
@@ -66,7 +71,12 @@ export function AddItemSheet({ visible, onClose, onAdd }: AddItemSheetProps) {
             />
           </View>
           {duplicate && <Text style={styles.duplicate} accessibilityRole="alert" accessibilityLiveRegion="polite">Bu zaten listede.</Text>}
-          <Button label="Listeye ekle" size="lg" disabled={!canAdd} onPress={add} />
+          {failed && (
+            <Text style={styles.duplicate} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.
+            </Text>
+          )}
+          <Button label={saving ? 'Ekleniyor…' : 'Ekle'} size="lg" disabled={!canAdd || saving} onPress={add} />
         </View>
       </KeyboardAvoidingView>
     </Modal>

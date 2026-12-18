@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { Magnet } from '@/components/Magnet';
 import { colors, layout, magnetNeutral, magnetPalette, radius, shadow, type } from '@/constants/theme';
+import { useBottomInset } from '@/hooks/useBottomInset';
 import { initialOf } from '@/lib/items';
 import { useSessionStore } from '@/store/sessionStore';
 
@@ -28,6 +29,7 @@ const NOT_IN_CODE = /[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g;
 // Hoş geldin: adını yaz, aile kur ya da davet koduyla katıl. İkisi aynı ekran, "mode" ile değişir.
 export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
   const createFamily = useSessionStore((s) => s.createFamily);
   const joinFamily = useSessionStore((s) => s.joinFamily);
 
@@ -84,7 +86,7 @@ export default function WelcomeScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.container,
-          { paddingTop: insets.top + layout.welcomeTopExtra, paddingBottom: insets.bottom + layout.bottomExtra },
+          { paddingTop: insets.top + layout.welcomeTopExtra, paddingBottom: bottomInset + layout.bottomExtra },
         ]}>
         <AppMark />
         <Text style={styles.title} accessibilityRole="header">

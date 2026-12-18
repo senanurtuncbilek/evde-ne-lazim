@@ -32,8 +32,13 @@ export default function FamilyScreen() {
   const code = codeQuery.data;
   const members = membersQuery.data ?? [];
 
+  // İnternet yokken react-query isteği bekletir (paused); ekran hiç açılmadıysa elde veri de yoktur.
+  const waitingForNet = [codeQuery, membersQuery].some((q) => q.isPending && q.fetchStatus === 'paused');
+
   let content;
-  if (codeQuery.isPending || membersQuery.isPending) {
+  if (waitingForNet) {
+    content = <ErrorView message="İnternet yok. Aile bilgisi bağlantı gelince görünür." />;
+  } else if (codeQuery.isPending || membersQuery.isPending) {
     content = <ActivityIndicator style={styles.flex} color={colors.navy} />;
   } else if (!code || membersQuery.isError) {
     content = (

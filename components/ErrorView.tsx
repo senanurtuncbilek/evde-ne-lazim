@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { colors, type } from '@/constants/theme';
 
-type ErrorViewProps = { message: string; onRetry: () => void };
+type ErrorViewProps = { message: string; onRetry?: () => void }; // onRetry yoksa buton gösterilmez
 
 // Sunucuya ulaşılamadığında gösterilir (ör. internet yok).
 export function ErrorView({ message, onRetry }: ErrorViewProps) {
@@ -11,7 +11,7 @@ export function ErrorView({ message, onRetry }: ErrorViewProps) {
     <View style={styles.container}>
       <Text style={styles.title}>Bağlanamadık</Text>
       <Text style={styles.message}>{message}</Text>
-      <Button label="Tekrar dene" size="lg" onPress={onRetry} style={styles.button} />
+      {onRetry && <Button label="Tekrar dene" size="lg" onPress={onRetry} style={styles.button} />}
     </View>
   );
 }

@@ -37,7 +37,7 @@ create table public.join_attempts (
   failures int not null,
   window_start timestamptz not null default now()
 );
--- ponytail: "Alındı" ürünler silinmez, sadece telefonda gizlenir; tablo büyürse eski kayıtları silen bir iş eklenir.
+-- "Alındı" ürünler telefonda 24 saat sonra gizlenir, sunucuda 2 gün sonra silinir (dosyanın sonundaki gece işi).
 
 create index members_family_id_idx on public.members (family_id);
 create index items_family_id_idx on public.items (family_id);
@@ -196,3 +196,145 @@ grant execute on function public.join_family(text, text) to authenticated;
 -- Canlı güncelleme (Aşama 3): ürün ve üye değişiklikleri Supabase Realtime ile uygulamaya gider.
 -- Haberler RLS'ye göre süzülür; silme olayı süzülmez ama bu tablolarda silme izni yok.
 alter publication supabase_realtime add table public.items, public.members;
+
+-- Sertleştirme (2026-12-18) -----------------------------------------------
+-- Ad kuralları sunucuda da: boşlukla başlayıp bitmez, 1–40 karakter (tasarım §7.4).
+-- "not valid": eski kayıtlar denetlenmez, yeni ve değişen kayıtlar denetlenir.
+alter table public.items drop constraint if exists items_name_check;
+alter table public.items add constraint items_name_check
+  check (name = btrim(name) and char_length(name) between 1 and 40) not valid;
+alter table public.members drop constraint if exists members_name_check;
+alter table public.members add constraint members_name_check
+  check (name = btrim(name) and char_length(name) between 1 and 40) not valid;
+
+-- Uygulama sadece gereken sütunlara yazabilir: ad, aile, kimlik ve tarih sonradan değiştirilemez.
+revoke insert, update on public.items from authenticated;
+grant insert (family_id, name) on public.items to authenticated;
+grant update (status, by_user, done_at) on public.items to authenticated;
+
+-- Durum geçişleri sunucuda da denetlenir (tasarım §7.1). "Aldım" anını sunucunun saati yazar,
+-- böylece saati yanlış bir telefon ürünü erken ya da geç gizlemez. Panelden (auth.uid() boş) düzenlemeye dokunmaz.
+create or replace function public.items_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    return new;
+  end if;
+  if old.status = 'todo' and new.status = 'doing' then
+    if new.by_user is distinct from auth.uid() then
+      raise exception 'invalid_transition';
+    end if;
+    new.done_at := null;
+  elsif old.status = 'doing' and new.status = 'todo' then
+    new.by_user := null;
+    new.done_at := null;
+  elsif old.status = 'doing' and new.status = 'done' then
+    new.by_user := old.by_user;
+    new.done_at := now();
+  elsif old.status = 'done' and new.status = 'doing' then
+    new.by_user := old.by_user;
+    new.done_at := null;
+  else
+    raise exception 'invalid_transition';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists items_guard on public.items;
+create trigger items_guard before update on public.items
+  for each row execute function public.items_guard();
+
+-- Bildirimler (Aşama 4) ----------------------------------------------------
+-- Telefonların bildirim adresleri (Expo push token). Uygulama bu tabloyu göremez; sadece save_push_token yazar.
+create table if not exists public.push_tokens (
+  token text primary key,
+  user_id uuid not null references public.members (user_id) on delete cascade,
+  updated_at timestamptz not null default now()
+);
+create index if not exists push_tokens_user_id_idx on public.push_tokens (user_id);
+alter table public.push_tokens enable row level security;
+revoke all on public.push_tokens from anon, authenticated;
+
+-- Aynı telefon başka bir kullanıcıya geçerse (yeniden kurulum) adres yeni kullanıcıya taşınır.
+create or replace function public.save_push_token(push_token text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.members where user_id = auth.uid()) then
+    raise exception 'not_member';
+  end if;
+  if push_token !~ '^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$' then
+    raise exception 'invalid_token';
+  end if;
+  insert into public.push_tokens (token, user_id) values (push_token, auth.uid())
+  on conflict (token) do update set user_id = excluded.user_id, updated_at = now();
+end;
+$$;
+revoke execute on function public.save_push_token(text) from public, anon;
+grant execute on function public.save_push_token(text) to authenticated;
+
+-- Ürün eklenince, "Ben alırım" ve "Aldım" denince ailenin diğer telefonlarına Expo üzerinden bildirim gider.
+-- Ekleme bildirimi ürün adını söylemez (v1 kararı). İşlemi yapan kişiye bildirim gitmez.
+-- İstek, işlem kaydedildikten sonra arka planda gider (pg_net); kaydı yavaşlatmaz.
+-- ponytail: Expo'nun "bu adres artık geçersiz" cevapları okunmuyor; ölü adresler tabloda kalır, ileride temizlenebilir.
+create extension if not exists pg_net with schema extensions;
+
+create or replace function public.notify_family()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  actor uuid := auth.uid();
+  actor_name text;
+  message text;
+  messages jsonb;
+begin
+  if tg_op = 'INSERT' then
+    message := 'Alışveriş listesine yeni ürün eklendi';
+  elsif old.status = 'todo' and new.status = 'doing' then
+    message := ' alıyor: ' || new.name;
+  elsif old.status = 'doing' and new.status = 'done' then
+    message := ' aldı: ' || new.name;
+  else
+    return null;
+  end if;
+  if tg_op = 'UPDATE' then
+    select name into actor_name from public.members where user_id = coalesce(actor, new.by_user);
+    message := coalesce(actor_name, 'Biri') || message;
+  end if;
+
+  select jsonb_agg(jsonb_build_object('to', t.token, 'title', 'Eve Ne Lazım?', 'body', message, 'sound', 'default'))
+  into messages
+  from public.push_tokens t
+  join public.members m on m.user_id = t.user_id
+  where m.family_id = new.family_id and t.user_id is distinct from actor;
+
+  if messages is not null then
+    perform net.http_post(url := 'https://exp.host/--/api/v2/push/send', body := messages);
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function public.notify_family() from public, anon, authenticated;
+
+drop trigger if exists items_notify on public.items;
+create trigger items_notify after insert or update of status on public.items
+  for each row execute function public.notify_family();
+
+-- Temizlik: "Alındı" ürünler 24 saat sonra görünmez; 2 gün sonra her gece silinir (saat UTC).
+create extension if not exists pg_cron;
+select cron.schedule(
+  'eski-alinanlari-sil',
+  '0 3 * * *',
+  $$delete from public.items where status = 'done' and done_at < now() - interval '2 days';
+    delete from public.join_attempts where window_start < now() - interval '1 day'$$
+);
