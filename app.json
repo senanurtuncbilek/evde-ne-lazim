@@ -16,7 +16,8 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#CFE0D5"
       },
-      "package": "com.senanurtuncbilek.evenelazim"
+      "package": "com.senanurtuncbilek.evenelazim",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro",
@@ -40,7 +41,8 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#20365C"
+          "color": "#20365C",
+          "defaultChannel": "default"
         }
       ],
       "expo-font",

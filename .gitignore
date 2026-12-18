@@ -41,3 +41,7 @@ app-example
 # AI / mentorluk dosyaları (git'te takip edilmez)
 CLAUDE.md
 .claude/
+
+# Firebase gizli anahtarı (FCM V1 service account) asla git'e girmez; sadece Expo'ya yüklenir.
+*firebase-adminsdk*.json
+*service-account*.json
