@@ -1,4 +1,5 @@
 import { Feather } from '@expo/vector-icons';
+import { useNetInfo } from '@react-native-community/netinfo';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -10,7 +11,7 @@ import { ErrorView } from '@/components/ErrorView';
 import { GroupHeader } from '@/components/GroupHeader';
 import { Magnet, magnetColor } from '@/components/Magnet';
 import { colors, layout, pressedOpacity, radius, shadow, type } from '@/constants/theme';
-import { useInviteCode, useMembers } from '@/hooks/useFamilyData';
+import { useInviteCode, useMembers, useRemoveMember } from '@/hooks/useFamilyData';
 import { initialOf, Member } from '@/lib/items';
 import { useSessionStore } from '@/store/sessionStore';
 
@@ -21,6 +22,9 @@ export default function FamilyScreen() {
   const insets = useSafeAreaInsets();
   const codeQuery = useInviteCode(member.family_id);
   const membersQuery = useMembers(member.family_id);
+  const removeMember = useRemoveMember(member.family_id);
+  const offline = useNetInfo().isConnected === false;
+  const [confirming, setConfirming] = useState<string | null>(null); // çıkarılması sorulan üye
 
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -60,14 +64,49 @@ export default function FamilyScreen() {
               <View key={m.user_id} style={[styles.memberRow, index < members.length - 1 && styles.memberDivider]}>
                 <Magnet size={36} color={magnetColor(m.user_id, members)} initial={initialOf(m.name)} />
                 <Text style={styles.memberName}>{m.name}</Text>
-                {m.user_id === member.user_id && (
+                {m.user_id === member.user_id ? (
                   <View style={styles.meTag}>
                     <Text style={styles.meTagText}>Sen</Text>
+                  </View>
+                ) : (
+                  confirming !== m.user_id && (
+                    <Button
+                      label="Çıkar"
+                      variant="textMuted"
+                      size="text"
+                      accessibilityLabel={`${m.name} aileden çıkar`}
+                      disabled={offline || removeMember.isPending}
+                      onPress={() => {
+                        removeMember.reset();
+                        setConfirming(m.user_id);
+                      }}
+                    />
+                  )
+                )}
+                {confirming === m.user_id && (
+                  <View style={styles.confirm}>
+                    <Text style={styles.confirmText} accessibilityLiveRegion="polite">
+                      {m.name} aileden çıkarılsın mı? Listeyi artık göremez, davet kodu da yenilenir.
+                    </Text>
+                    <View style={styles.confirmButtons}>
+                      <Button label="Vazgeç" variant="secondary" style={styles.flex} disabled={removeMember.isPending} onPress={() => setConfirming(null)} />
+                      <Button
+                        label={removeMember.isPending ? 'Çıkarılıyor…' : 'Evet, çıkar'}
+                        style={styles.flex}
+                        disabled={offline || removeMember.isPending}
+                        onPress={() => removeMember.mutate(m.user_id, { onSuccess: () => setConfirming(null) })}
+                      />
+                    </View>
                   </View>
                 )}
               </View>
             ))}
           </View>
+          {removeMember.isError && (
+            <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              Çıkarılamadı. İnternet bağlantını kontrol edip tekrar dene.
+            </Text>
+          )}
         </View>
 
         <View style={styles.inviteCard}>
@@ -153,6 +192,7 @@ const styles = StyleSheet.create({
   membersCard: { backgroundColor: colors.paper, borderRadius: radius.note, boxShadow: shadow.note },
   memberRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 14,
     minHeight: 59,
@@ -163,5 +203,9 @@ const styles = StyleSheet.create({
   memberName: { ...type.member, color: colors.ink, flex: 1, minWidth: 0 },
   meTag: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.round, backgroundColor: colors.secondary },
   meTagText: { ...type.tag, color: colors.navy },
+  confirm: { flexBasis: '100%', gap: 10 },
+  confirmText: { ...type.helper, color: colors.ink },
+  confirmButtons: { flexDirection: 'row', gap: 8 },
+  error: { ...type.helper, color: colors.rust },
   pressed: { opacity: pressedOpacity },
 });

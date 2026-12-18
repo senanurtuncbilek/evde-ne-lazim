@@ -220,7 +220,8 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if auth.uid() is null then
+  -- Panelden (auth.uid() boş) ya da remove_member'ın içinden gelen değişikliklere karışmaz.
+  if auth.uid() is null or current_setting('app.removing_member', true) = 'on' then
     return new;
   end if;
   -- Ad düzeltme: sadece "Alınacak" üründe ve durum değişmeden.
@@ -357,3 +358,80 @@ drop policy if exists "Kendi ailenin alınacaklarını silersin" on public.items
 create policy "Kendi ailenin alınacaklarını silersin" on public.items
   for delete to authenticated
   using (family_id = (select public.my_family_id()) and status = 'todo');
+
+-- Üye çıkarma (2026-12-18) ------------------------------------------------
+-- Kod üretimi tek yerde: aile kurulurken ve üye çıkarılınca (eski kodla geri girilemesin).
+create or replace function public.new_invite_code()
+returns text
+language plpgsql
+set search_path = ''
+as $$
+declare
+  alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; -- 0/O ve 1/I gibi karışanlar yok
+  random_bytes bytea;
+  code text;
+begin
+  loop
+    -- gen_random_uuid'in ilk 6 baytı tamamen rastgele; 256 % 32 = 0 olduğu için her harf eşit olasılıkla gelir.
+    random_bytes := decode(replace(gen_random_uuid()::text, '-', ''), 'hex');
+    code := '';
+    for i in 0..5 loop
+      code := code || substr(alphabet, get_byte(random_bytes, i) % 32 + 1, 1);
+    end loop;
+    exit when not exists (select 1 from public.families where invite_code = code);
+  end loop;
+  return code;
+end;
+$$;
+revoke execute on function public.new_invite_code() from public, anon, authenticated;
+
+create or replace function public.create_family(member_name text)
+returns public.families
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  family public.families;
+begin
+  if auth.uid() is null then
+    raise exception 'not_signed_in';
+  end if;
+  if exists (select 1 from public.members where user_id = auth.uid()) then
+    raise exception 'already_member';
+  end if;
+  insert into public.families (invite_code) values (public.new_invite_code()) returning * into family;
+  insert into public.members (user_id, family_id, name) values (auth.uid(), family.id, trim(member_name));
+  return family;
+end;
+$$;
+
+-- Ailedeki herkes başka bir üyeyi çıkarabilir (kendini değil). Çıkarılanın "Alıyorum"daki ürünleri Alınacak'a döner,
+-- "Alındı"daki ürünlerinde alan kişi boşalır ("Biri aldı"), bildirim adresleri silinir ve davet kodu yenilenir.
+create or replace function public.remove_member(member_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  family uuid := public.my_family_id();
+begin
+  if family is null then
+    raise exception 'not_member';
+  end if;
+  if member_id = auth.uid() then
+    raise exception 'cannot_remove_self';
+  end if;
+  if not exists (select 1 from public.members where user_id = member_id and family_id = family) then
+    return; -- başka biri az önce çıkardı ya da bu aileden değil
+  end if;
+  perform set_config('app.removing_member', 'on', true); -- sadece bu işlem için; items_guard'ı atlar
+  update public.items set status = 'todo', by_user = null where by_user = member_id and status = 'doing';
+  delete from public.members where user_id = member_id; -- items.by_user "on delete set null"
+  delete from public.push_tokens where user_id = member_id;
+  update public.families set invite_code = public.new_invite_code() where id = family;
+end;
+$$;
+revoke execute on function public.remove_member(uuid) from public, anon;
+grant execute on function public.remove_member(uuid) to authenticated;

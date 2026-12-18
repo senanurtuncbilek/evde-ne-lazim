@@ -486,6 +486,7 @@ done  --undoBought-----> doing { boughtAt: null }         // aynı kişiye geri 
 - Düzeltme ve silme (2026-12-18): sadece **Alınacak** ürünlerde; ada dokununca açılır. Biri "Ben alırım" dediyse ürün onun elinde, ne adı değişir ne silinir (sunucu da denetler).
 
 ### 7.5 Davet kodu
+- Üye çıkarma (2026-12-18): ailedeki herkes başka bir üyeyi Aile ekranından çıkarabilir (kendini değil, satır içi onayla). Çıkarılanın "Alıyorum"daki ürünleri Alınacak'a döner, bildirimleri kesilir ve **davet kodu yenilenir** (eski kodla geri girilemesin).
 - Alfabe (karışan karakterler yok): `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. Uzunluk 6.
 - Girişte `toUpperCase()` uygulanır (koda özel; Türkçe locale değil), alfabede olmayan karakterler atılır.
 

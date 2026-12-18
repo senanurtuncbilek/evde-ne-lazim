@@ -55,6 +55,12 @@ export default function ListScreen() {
   const itemAction = useItemAction(member.family_id, member.user_id);
   const editItem = useEditItem(member.family_id);
   const offline = useNetInfo().isConnected === false; // henüz bilinmiyorsa (null) bağlı sayılır
+  const reload = useSessionStore((s) => s.load);
+
+  // Sunucudan gelen üye listesinde ben yoksam aileden çıkarılmışım: oturumu yeniden oku, Hoş geldin açılır.
+  useEffect(() => {
+    if (membersQuery.isFetchedAfterMount && !membersQuery.data?.some((m) => m.user_id === member.user_id)) reload();
+  }, [membersQuery.isFetchedAfterMount, membersQuery.data, member.user_id, reload]);
 
   // Liste ilk açıldığında bildirim izni istenir. Olmazsa (izin yok, simülatör, Android'de Expo Go) uygulama çalışmaya devam eder.
   useEffect(() => {

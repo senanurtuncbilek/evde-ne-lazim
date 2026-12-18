@@ -46,6 +46,14 @@ export function useLiveFamily(familyId: string) {
         const items = queryClient.getQueryData<Item[]>(['items', familyId]);
         if (items?.some((item) => item.id === old.id)) queryClient.invalidateQueries({ queryKey: ['items', familyId] });
       })
+      // Üye çıkarma da süzülmüyor: çıkan kişi bizim ailedeyse üyeler, ürünler ve (yenilenen) davet kodu yeniden çekilir.
+      // Çıkarılan kişi kendisiyse liste ekranı bunu üyelerde kendini bulamayınca anlar (app/index.tsx).
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'members' }, ({ old }) => {
+        const members = queryClient.getQueryData<Member[]>(['members', familyId]);
+        if (!members?.some((m) => m.user_id === old.user_id)) return;
+        refetchAll();
+        queryClient.invalidateQueries({ queryKey: ['family', familyId] });
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter }, () =>
         queryClient.invalidateQueries({ queryKey: ['members', familyId] }))
       // Bağlantı kopup geri gelince kanal yeniden katılır; aradaki haberler kaçmış olabilir, liste yeniden çekilir.
@@ -118,7 +126,7 @@ export function useInviteCode(familyId: string) {
   return useQuery({
     queryKey: ['family', familyId],
     ...initial,
-    staleTime: Infinity, // davet kodu hiç değişmez
+    staleTime: Infinity, // davet kodu sadece biri aileden çıkarılınca değişir; o zaman yeniden çekilir
     queryFn: async () => {
       const { data, error } = await supabase
         .from('families')
@@ -208,5 +216,19 @@ export function useEditItem(familyId: string) {
       queryClient.setQueryData(queryKey, onMutateResult?.previous);
     },
     onSettled: () => refetchWhenLast(queryClient, familyId),
+  });
+}
+
+// Başka bir üyeyi aileden çıkarır. Sunucu davet kodunu yeniler; çıkarılanın "Alıyorum"daki ürünleri Alınacak'a döner.
+export function useRemoveMember(familyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (memberId: string) => {
+      const { error } = await supabase.rpc('remove_member', { member_id: memberId });
+      if (error) throw error;
+    },
+    onSettled: () => {
+      for (const key of ['members', 'items', 'family']) queryClient.invalidateQueries({ queryKey: [key, familyId] });
+    },
   });
 }
