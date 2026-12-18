@@ -24,7 +24,8 @@ export default function FamilyScreen() {
   const membersQuery = useMembers(member.family_id);
   const removeMember = useRemoveMember(member.family_id);
   const offline = useNetInfo().isConnected === false;
-  const [confirming, setConfirming] = useState<string | null>(null); // çıkarılması sorulan üye
+  const [confirming, setConfirming] = useState<string | null>(null); // çıkarılması (ya da kendisi için ayrılması) sorulan üye
+  const reload = useSessionStore((s) => s.load);
 
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -32,6 +33,12 @@ export default function FamilyScreen() {
     const timer = setTimeout(() => setCopied(false), 2000); // tasarım: 2 sn "Kopyalandı"
     return () => clearTimeout(timer);
   }, [copied]);
+
+  const failedText = (
+    <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.
+    </Text>
+  );
 
   const code = codeQuery.data;
   const members = membersQuery.data ?? [];
@@ -83,7 +90,7 @@ export default function FamilyScreen() {
                     />
                   )
                 )}
-                {confirming === m.user_id && (
+                {confirming === m.user_id && m.user_id !== member.user_id && (
                   <View style={styles.confirm}>
                     <Text style={styles.confirmText} accessibilityLiveRegion="polite">
                       {m.name} aileden çıkarılsın mı? Listeyi artık göremez, davet kodu da yenilenir.
@@ -102,11 +109,7 @@ export default function FamilyScreen() {
               </View>
             ))}
           </View>
-          {removeMember.isError && (
-            <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              Çıkarılamadı. İnternet bağlantını kontrol edip tekrar dene.
-            </Text>
-          )}
+          {removeMember.isError && confirming !== member.user_id && failedText}
         </View>
 
         <View style={styles.inviteCard}>
@@ -143,6 +146,37 @@ export default function FamilyScreen() {
             />
           </View>
         </View>
+
+        {confirming === member.user_id ? (
+          <View style={styles.leave}>
+            <Text style={styles.confirmText} accessibilityLiveRegion="polite">
+              {members.length > 1
+                ? 'Aileden ayrılırsan listeyi artık göremezsin. Geri dönmek için yeni davet kodu gerekir.'
+                : 'Ailede senden başka kimse yok. Ayrılırsan liste de silinir.'}
+            </Text>
+            <View style={styles.confirmButtons}>
+              <Button label="Vazgeç" variant="secondary" style={styles.flex} disabled={removeMember.isPending} onPress={() => setConfirming(null)} />
+              <Button
+                label={removeMember.isPending ? 'Ayrılıyor…' : 'Evet, ayrıl'}
+                style={styles.flex}
+                disabled={offline || removeMember.isPending}
+                onPress={() => removeMember.mutate(member.user_id, { onSuccess: () => reload() })}
+              />
+            </View>
+            {removeMember.isError && failedText}
+          </View>
+        ) : (
+          <Button
+            label="Aileden ayrıl"
+            variant="text"
+            disabled={offline || removeMember.isPending}
+            labelStyle={styles.leaveLabel}
+            onPress={() => {
+              removeMember.reset();
+              setConfirming(member.user_id);
+            }}
+          />
+        )}
       </ScrollView>
     );
   }
@@ -207,5 +241,7 @@ const styles = StyleSheet.create({
   confirmText: { ...type.helper, color: colors.ink },
   confirmButtons: { flexDirection: 'row', gap: 8 },
   error: { ...type.helper, color: colors.rust },
+  leave: { gap: 10, padding: 15, backgroundColor: colors.paper, borderRadius: radius.note },
+  leaveLabel: { color: colors.rust },
   pressed: { opacity: pressedOpacity },
 });

@@ -406,8 +406,9 @@ begin
 end;
 $$;
 
--- Ailedeki herkes başka bir üyeyi çıkarabilir (kendini değil). Çıkarılanın "Alıyorum"daki ürünleri Alınacak'a döner,
--- "Alındı"daki ürünlerinde alan kişi boşalır ("Biri aldı"), bildirim adresleri silinir ve davet kodu yenilenir.
+-- Ailedeki herkes bir üyeyi çıkarabilir; kendi kimliğini verirse aileden ayrılır. Çıkanın "Alıyorum"daki ürünleri
+-- Alınacak'a döner, "Alındı"daki ürünlerinde alan kişi boşalır ("Biri aldı"), bildirim adresleri silinir ve davet kodu
+-- yenilenir. Ailede kimse kalmazsa aile ve listesi silinir.
 create or replace function public.remove_member(member_id uuid)
 returns void
 language plpgsql
@@ -420,9 +421,6 @@ begin
   if family is null then
     raise exception 'not_member';
   end if;
-  if member_id = auth.uid() then
-    raise exception 'cannot_remove_self';
-  end if;
   if not exists (select 1 from public.members where user_id = member_id and family_id = family) then
     return; -- başka biri az önce çıkardı ya da bu aileden değil
   end if;
@@ -430,8 +428,44 @@ begin
   update public.items set status = 'todo', by_user = null where by_user = member_id and status = 'doing';
   delete from public.members where user_id = member_id; -- items.by_user "on delete set null"
   delete from public.push_tokens where user_id = member_id;
-  update public.families set invite_code = public.new_invite_code() where id = family;
+  if exists (select 1 from public.members where family_id = family) then
+    update public.families set invite_code = public.new_invite_code() where id = family;
+  else
+    delete from public.families where id = family; -- ürünler "on delete cascade" ile gider
+  end if;
 end;
 $$;
 revoke execute on function public.remove_member(uuid) from public, anon;
 grant execute on function public.remove_member(uuid) to authenticated;
+
+-- Mıknatıs rengi (2026-12-18) ---------------------------------------------
+-- Renk katılırken sunucuda verilir ve saklanır (tasarım §7.3); biri ayrılınca diğerlerinin rengi kaymaz.
+-- Mevcut üyeler bugünkü renklerini korur: katılma sırası (uygulama şimdiye kadar böyle hesaplıyordu).
+alter table public.members add column if not exists color_index smallint;
+update public.members m set color_index = s.i
+from (select user_id, (row_number() over (partition by family_id order by created_at) - 1) % 6 as i from public.members) s
+where m.user_id = s.user_id and m.color_index is null;
+alter table public.members alter column color_index set not null;
+alter table public.members drop constraint if exists members_color_index_check;
+alter table public.members add constraint members_color_index_check check (color_index between 0 and 5);
+
+-- Yeni üye ailede kullanılmayan ilk rengi alır; altı renk de doluysa sırayla tekrar eder.
+-- ponytail: aynı anda iki kişi katılırsa aynı rengi alabilir; aile başına kilit gerekirse join_family'ye eklenir.
+create or replace function public.members_color()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.color_index := coalesce(
+    (select min(i) from generate_series(0, 5) i
+     where not exists (select 1 from public.members m where m.family_id = new.family_id and m.color_index = i)),
+    (select count(*) % 6 from public.members m where m.family_id = new.family_id)
+  );
+  return new;
+end;
+$$;
+revoke execute on function public.members_color() from public, anon, authenticated;
+drop trigger if exists members_color on public.members;
+create trigger members_color before insert on public.members
+  for each row execute function public.members_color();

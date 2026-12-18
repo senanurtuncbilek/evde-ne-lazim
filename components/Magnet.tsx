@@ -6,11 +6,11 @@ import type { Member } from '@/lib/items';
 
 type MagnetColor = { bg: string; fg: string };
 
-// ponytail: renk katılma sırasından (useMembers üyeleri katılma zamanına göre sıralı getiriyor).
-// Tasarım rengin sunucuda saklanmasını istiyor; "aileden ayrıl" gelirse members'a color_index ekle ki renkler kaymasın.
+// Renk sunucuda saklanır (members.color_index), biri ayrılınca kaymaz. Eski önbellekte yoksa katılma sırası kullanılır.
 export function magnetColor(userId: string | null, members: Member[]): MagnetColor {
   const index = members.findIndex((m) => m.user_id === userId);
-  return index < 0 ? magnetNeutral : magnetPalette[index % magnetPalette.length];
+  if (index < 0) return magnetNeutral;
+  return magnetPalette[(members[index].color_index ?? index) % magnetPalette.length];
 }
 
 type MagnetProps = { color: MagnetColor; size: 26 | 30 | 32 | 36 | 40; initial?: string; children?: ReactNode };

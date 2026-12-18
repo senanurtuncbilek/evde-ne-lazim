@@ -16,6 +16,7 @@ export type Member = {
   user_id: string;
   family_id: string;
   name: string;
+  color_index?: number; // mıknatıs rengi, sunucu katılırken verir (oturumdaki üyede ve eski önbellekte yok)
 };
 
 export type ItemAction = 'claim' | 'cancel' | 'bought' | 'undo';

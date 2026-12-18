@@ -112,7 +112,7 @@ export function useMembers(familyId: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('members')
-        .select('user_id, family_id, name')
+        .select('user_id, family_id, name, color_index')
         .eq('family_id', familyId)
         .order('created_at');
       if (error) throw error;

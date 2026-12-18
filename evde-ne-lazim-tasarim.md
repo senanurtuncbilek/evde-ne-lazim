@@ -478,7 +478,7 @@ done  --undoBought-----> doing { boughtAt: null }         // aynı kişiye geri 
 `tiltFor(id)`: id'den sabit bir sayı türet (örneğin karakter kodlarının toplamı) ve `tilts[sum % tilts.length]` döndür. Aynı ürün her render'da aynı açıyla görünür. Alındı notları, davet kartı dışındaki kartlar, yazı alanları ve pencereler eğilmez.
 
 ### 7.3 Mıknatıs rengi
-Üye aileye katıldığı anda **sunucu tarafında** atanır ve üyenin kaydında saklanır (`member.colorIndex`). İstemci renk seçmez, hesaplamaz. Mock'ta: `colorIndex = family.members.length % 6`.
+Üye aileye katıldığı anda **sunucu tarafında** atanır ve üyenin kaydında saklanır (`members.color_index`, 2026-12-18'den beri). İstemci renk seçmez, hesaplamaz. Yeni üye ailede kullanılmayan ilk rengi alır; altısı doluysa `üye sayısı % 6`. Biri ayrılınca kimsenin rengi değişmez.
 
 ### 7.4 Ürün adı ve tekrar
 - Ad `trim()` edilir, boşsa eklenmez, en fazla 40 karakter.
@@ -487,6 +487,7 @@ done  --undoBought-----> doing { boughtAt: null }         // aynı kişiye geri 
 
 ### 7.5 Davet kodu
 - Üye çıkarma (2026-12-18): ailedeki herkes başka bir üyeyi Aile ekranından çıkarabilir (kendini değil, satır içi onayla). Çıkarılanın "Alıyorum"daki ürünleri Alınacak'a döner, bildirimleri kesilir ve **davet kodu yenilenir** (eski kodla geri girilemesin).
+- Aileden ayrılma (2026-12-18): Aile ekranının altındaki "Aileden ayrıl", onayla. Çıkarmayla aynı kurallar; ailede kimse kalmazsa aile ve listesi silinir.
 - Alfabe (karışan karakterler yok): `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. Uzunluk 6.
 - Girişte `toUpperCase()` uygulanır (koda özel; Türkçe locale değil), alfabede olmayan karakterler atılır.
 
