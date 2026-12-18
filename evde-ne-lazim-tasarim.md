@@ -483,6 +483,7 @@ done  --undoBought-----> doing { boughtAt: null }         // aynı kişiye geri 
 ### 7.4 Ürün adı ve tekrar
 - Ad `trim()` edilir, boşsa eklenmez, en fazla 40 karakter.
 - Tekrar kontrolü: `name.toLocaleLowerCase('tr-TR')` ile, **sadece Alınacak ve Alıyorum** içinde. Alındı'daki aynı ürün yeniden eklenebilir.
+- Düzeltme ve silme (2026-12-18): sadece **Alınacak** ürünlerde; ada dokununca açılır. Biri "Ben alırım" dediyse ürün onun elinde, ne adı değişir ne silinir (sunucu da denetler).
 
 ### 7.5 Davet kodu
 - Alfabe (karışan karakterler yok): `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. Uzunluk 6.

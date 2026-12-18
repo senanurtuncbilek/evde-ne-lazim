@@ -1,8 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Magnet, magnetColor } from '@/components/Magnet';
-import { colors, radius, type } from '@/constants/theme';
+import { colors, pressedOpacity, radius, type } from '@/constants/theme';
 import { byLabel, initialOf, Item, ItemAction, Member } from '@/lib/items';
 
 type ItemCardProps = {
@@ -10,16 +11,26 @@ type ItemCardProps = {
   me: string;
   members: Member[];
   onAction: (action: ItemAction) => void;
+  onEdit: () => void; // Alınacak ürünün adına dokununca: düzelt ya da sil
   disabled?: boolean; // internet yokken butonlar kapalı
 };
 
-export function ItemCard({ item, me, members, onAction, disabled }: ItemCardProps) {
+export function ItemCard({ item, me, members, onAction, onEdit, disabled }: ItemCardProps) {
   const label = byLabel(item, me, members);
 
   if (item.status === 'todo') {
     return (
       <View style={[styles.row, styles.todo]}>
-        <Text style={styles.name}>{item.name}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${item.name}, düzenle`}
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={onEdit}
+          style={({ pressed }) => [styles.editable, pressed && styles.pressed]}>
+          <Text style={styles.name}>{item.name}</Text>
+          <Feather name="edit-2" size={14} color={colors.muted} />
+        </Pressable>
         <Button label="Ben alırım" variant="soft" accessibilityLabel={`${item.name} için ben alırım`} disabled={disabled} onPress={() => onAction('claim')} />
       </View>
     );
@@ -82,7 +93,9 @@ const styles = StyleSheet.create({
   assignee: { flex: 1, flexBasis: 125, flexDirection: 'row', alignItems: 'center', gap: 8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   product: { flex: 1, minWidth: 0 },
-  name: { ...type.item, color: colors.navy, flex: 1, minWidth: 0 },
+  editable: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pressed: { opacity: pressedOpacity },
+  name: { ...type.item, color: colors.navy, flexShrink: 1 },
   itemName: { ...type.item, color: colors.navy },
   person: { ...type.person, color: colors.muted },
   doneName: { ...type.itemDone, color: colors.muted, textDecorationLine: 'line-through' },

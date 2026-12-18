@@ -40,6 +40,12 @@ export function useLiveFamily(familyId: string) {
       .channel(`family-${familyId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter }, () =>
         queryClient.invalidateQueries({ queryKey: ['items', familyId] }))
+      // Silme haberleri aileye göre süzülemiyor (Supabase sadece ürün kimliğini gönderir): kimlik bizim listemizdeyse yenile.
+      // ponytail: her telefon bütün ailelerin silme haberini alır (sadece kimlik); çok kullanıcıda sunucu tarafı yayına geçilir.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'items' }, ({ old }) => {
+        const items = queryClient.getQueryData<Item[]>(['items', familyId]);
+        if (items?.some((item) => item.id === old.id)) queryClient.invalidateQueries({ queryKey: ['items', familyId] });
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter }, () =>
         queryClient.invalidateQueries({ queryKey: ['members', familyId] }))
       // Bağlantı kopup geri gelince kanal yeniden katılır; aradaki haberler kaçmış olabilir, liste yeniden çekilir.
@@ -176,3 +182,31 @@ export function useItemAction(familyId: string, me: string) {
 }
 
 export const STALE = 'stale';
+
+// Ürünün adını düzeltir (name) ya da siler (name: null). Sadece "Alınacak" ürünler; sunucu da aynı kuralı uygular.
+export function useEditItem(familyId: string) {
+  const queryClient = useQueryClient();
+  const queryKey = ['items', familyId];
+  return useMutation({
+    mutationKey: queryKey,
+    mutationFn: async ({ id, name }: { id: string; name: string | null }) => {
+      const query = name === null ? supabase.from('items').delete() : supabase.from('items').update({ name });
+      const { data, error } = await query.eq('id', id).eq('status', 'todo').select('id');
+      // Bu arada biri "Ben alırım" dediyse ya da ürünü sildiyse hiçbir satır değişmez.
+      if (error?.message === 'invalid_transition' || (!error && data.length === 0)) throw new Error(STALE);
+      if (error) throw error;
+    },
+    onMutate: async ({ id, name }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<Item[]>(queryKey);
+      queryClient.setQueryData<Item[]>(queryKey, (items) =>
+        name === null ? items?.filter((item) => item.id !== id) : items?.map((item) => (item.id === id ? { ...item, name } : item))
+      );
+      return { previous };
+    },
+    onError: (_error, _variables, onMutateResult) => {
+      queryClient.setQueryData(queryKey, onMutateResult?.previous);
+    },
+    onSettled: () => refetchWhenLast(queryClient, familyId),
+  });
+}

@@ -13,7 +13,7 @@ import { ErrorView } from '@/components/ErrorView';
 import { GroupHeader } from '@/components/GroupHeader';
 import { ItemCard } from '@/components/ItemCard';
 import { colors, layout, pressedOpacity, radius, type } from '@/constants/theme';
-import { STALE, useAddItem, useItemAction, useItems, useLiveFamily, useMembers } from '@/hooks/useFamilyData';
+import { STALE, useAddItem, useEditItem, useItemAction, useItems, useLiveFamily, useMembers } from '@/hooks/useFamilyData';
 import { isDuplicate, isVisible, Item, ItemStatus, Member } from '@/lib/items';
 import { registerForPush } from '@/lib/notifications';
 import { useSessionStore } from '@/store/sessionStore';
@@ -35,6 +35,7 @@ export default function ListScreen() {
   const member = useSessionStore((s) => s.member) as Member;
   const insets = useSafeAreaInsets();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Item | null>(null);
   const reduceMotion = useReducedMotion();
   const frame = useSharedValue(0);
   const spritePosition = useAnimatedStyle(() => {
@@ -52,6 +53,7 @@ export default function ListScreen() {
   const membersQuery = useMembers(member.family_id);
   const addItem = useAddItem(member.family_id);
   const itemAction = useItemAction(member.family_id, member.user_id);
+  const editItem = useEditItem(member.family_id);
   const offline = useNetInfo().isConnected === false; // henüz bilinmiyorsa (null) bağlı sayılır
 
   // Liste ilk açıldığında bildirim izni istenir. Olmazsa (izin yok, simülatör, Android'de Expo Go) uygulama çalışmaya devam eder.
@@ -84,9 +86,9 @@ export default function ListScreen() {
   // Bağlantı gidince eldeki liste ekranda kalır (markette çekmese de okunur); sorunu bu şerit söyler.
   const problem = offline
     ? 'İnternet yok. Liste son hâliyle duruyor, bağlantı gelince yenilenir.'
-    : itemAction.error?.message === STALE
+    : itemAction.error?.message === STALE || editItem.error?.message === STALE
       ? 'Bu ürünü az önce başka biri değiştirdi. Liste güncellendi.'
-      : addItem.isError || itemAction.isError
+      : addItem.isError || itemAction.isError || editItem.isError
         ? 'Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.'
         : itemsQuery.isRefetchError || membersQuery.isRefetchError
           ? 'Liste güncellenemedi. İnternet bağlantını kontrol et.'
@@ -98,6 +100,7 @@ export default function ListScreen() {
   const refresh = () => {
     addItem.reset(); // eski "Kaydedilemedi" yeni denemede silinir
     itemAction.reset();
+    editItem.reset();
     itemsQuery.refetch();
     membersQuery.refetch();
   };
@@ -166,8 +169,13 @@ export default function ListScreen() {
               me={member.user_id}
               members={members}
               disabled={offline}
+              onEdit={() => {
+                editItem.reset();
+                setEditing(item);
+              }}
               onAction={(action) => {
                 addItem.reset(); // yeni bir işlem eski "Kaydedilemedi" uyarısını siler
+                editItem.reset();
                 itemAction.mutate({ id: item.id, action }, { onSuccess: playMagnet });
               }}
             />
@@ -233,6 +241,7 @@ export default function ListScreen() {
         onAdd={(name, close) => {
           if (isDuplicate(name, items)) return false;
           itemAction.reset();
+          editItem.reset();
           // Pencere ancak kayıt başarılı olunca kapanır; olmazsa yazılan ad kaybolmaz.
           addItem.mutate(name, {
             onSuccess: () => {
@@ -243,6 +252,32 @@ export default function ListScreen() {
           return true;
         }}
       />
+
+      {editing && (
+        <AddItemSheet
+          visible
+          initialName={editing.name}
+          saving={editItem.isPending}
+          failed={false}
+          onClose={() => setEditing(null)}
+          onAdd={(name, close) => {
+            const trimmed = name.trim();
+            if (trimmed === editing.name) {
+              close();
+              return true;
+            }
+            if (isDuplicate(trimmed, items.filter((item) => item.id !== editing.id))) return false;
+            // Liste hemen değişir; kaydedilemezse eski ada döner ve şerit söyler.
+            editItem.mutate({ id: editing.id, name: trimmed });
+            close();
+            return true;
+          }}
+          onDelete={() => {
+            editItem.mutate({ id: editing.id, name: null });
+            setEditing(null);
+          }}
+        />
+      )}
     </View>
   );
 }

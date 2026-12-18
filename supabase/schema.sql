@@ -223,6 +223,15 @@ begin
   if auth.uid() is null then
     return new;
   end if;
+  -- Ad düzeltme: sadece "Alınacak" üründe ve durum değişmeden.
+  if new.name is distinct from old.name then
+    if old.status <> 'todo' or new.status <> 'todo' then
+      raise exception 'invalid_transition';
+    end if;
+    new.by_user := old.by_user;
+    new.done_at := old.done_at;
+    return new;
+  end if;
   if old.status = 'todo' and new.status = 'doing' then
     if new.by_user is distinct from auth.uid() then
       raise exception 'invalid_transition';
@@ -338,3 +347,13 @@ select cron.schedule(
   $$delete from public.items where status = 'done' and done_at < now() - interval '2 days';
     delete from public.join_attempts where window_start < now() - interval '1 day'$$
 );
+
+-- Düzeltme ve silme (2026-12-18) ------------------------------------------
+-- Sadece "Alınacak" ürünlerin adı düzeltilir ve silinir: biri "Ben alırım" dediyse ürün onun elinde.
+-- Ad kuralı items_guard'da (yukarıda), 1–40 karakter kuralı items_name_check'te.
+grant update (name) on public.items to authenticated;
+grant delete on public.items to authenticated;
+drop policy if exists "Kendi ailenin alınacaklarını silersin" on public.items;
+create policy "Kendi ailenin alınacaklarını silersin" on public.items
+  for delete to authenticated
+  using (family_id = (select public.my_family_id()) and status = 'todo');

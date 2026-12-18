@@ -13,12 +13,15 @@ type AddItemSheetProps = {
   failed: boolean;
   onClose: () => void;
   onAdd: (name: string, close: () => void) => boolean;
+  initialName?: string; // düzenleme: ürünün şimdiki adı
+  onDelete?: () => void; // verilirse pencere "düzenle" hâlinde açılır ve Sil butonu çıkar
 };
 
 // "Ürün ekle" alt penceresi: Modal + KeyboardAvoidingView, yazı alanı otomatik açılır.
-export function AddItemSheet({ visible, saving, failed, onClose, onAdd }: AddItemSheetProps) {
+export function AddItemSheet({ visible, saving, failed, onClose, onAdd, initialName = '', onDelete }: AddItemSheetProps) {
   const bottomInset = useBottomInset();
-  const [name, setName] = useState('');
+  const editing = onDelete !== undefined;
+  const [name, setName] = useState(initialName);
   const [focused, setFocused] = useState(false);
   const [duplicate, setDuplicate] = useState(false);
   const canAdd = name.trim().length > 0;
@@ -41,7 +44,7 @@ export function AddItemSheet({ visible, saving, failed, onClose, onAdd }: AddIte
         <Pressable accessible={false} importantForAccessibility="no" style={styles.backdrop} onPress={close} />
         <View style={[styles.sheet, { paddingBottom: bottomInset + layout.bottomExtra }]} accessibilityViewIsModal>
           <View style={styles.header}>
-            <Text style={styles.title} accessibilityRole="header">Ne lazım?</Text>
+            <Text style={styles.title} accessibilityRole="header">{editing ? 'Ürünü düzelt' : 'Ne lazım?'}</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Kapat"
@@ -76,7 +79,15 @@ export function AddItemSheet({ visible, saving, failed, onClose, onAdd }: AddIte
               Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.
             </Text>
           )}
-          <Button label={saving ? 'Ekleniyor…' : 'Ekle'} size="lg" disabled={!canAdd || saving} onPress={add} />
+          <Button
+            label={editing ? (saving ? 'Kaydediliyor…' : 'Kaydet') : saving ? 'Ekleniyor…' : 'Ekle'}
+            size="lg"
+            disabled={!canAdd || saving}
+            onPress={add}
+          />
+          {editing && (
+            <Button label="Listeden sil" variant="text" disabled={saving} labelStyle={styles.delete} onPress={onDelete} />
+          )}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -117,4 +128,5 @@ const styles = StyleSheet.create({
   },
   inputFocused: { borderWidth: 2, borderColor: colors.navy },
   duplicate: { ...type.helper, color: colors.rust },
+  delete: { color: colors.rust },
 });
