@@ -13,7 +13,7 @@ import { ErrorView } from '@/components/ErrorView';
 import { GroupHeader } from '@/components/GroupHeader';
 import { ItemCard } from '@/components/ItemCard';
 import { colors, layout, pressedOpacity, radius, type } from '@/constants/theme';
-import { useAddItem, useItemAction, useItems, useMembers } from '@/hooks/useFamilyData';
+import { useAddItem, useItemAction, useItems, useLiveFamily, useMembers } from '@/hooks/useFamilyData';
 import { isDuplicate, isVisible, Item, ItemStatus, Member } from '@/lib/items';
 import { useSessionStore } from '@/store/sessionStore';
 
@@ -46,6 +46,7 @@ export default function ListScreen() {
     };
   });
 
+  useLiveFamily(member.family_id);
   const itemsQuery = useItems(member.family_id);
   const membersQuery = useMembers(member.family_id);
   const addItem = useAddItem(member.family_id);

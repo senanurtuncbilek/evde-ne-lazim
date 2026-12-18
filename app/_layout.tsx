@@ -6,11 +6,12 @@ import {
   useFonts,
 } from "@expo-google-fonts/nunito";
 import NetInfo from "@react-native-community/netinfo";
-import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { AppState } from "react-native";
 
 import { ErrorView } from "@/components/ErrorView";
 import { colors } from "@/constants/theme";
@@ -27,6 +28,9 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } 
 onlineManager.setEventListener((setOnline) =>
   NetInfo.addEventListener((state) => setOnline(!!state.isConnected)),
 );
+
+// Arka plandayken canlı bağlantı kapanabilir; uygulama öne gelince liste yeniden çekilir.
+AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

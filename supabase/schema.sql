@@ -192,3 +192,7 @@ revoke execute on function public.join_family(text, text) from public, anon;
 grant execute on function public.my_family_id() to authenticated;
 grant execute on function public.create_family(text) to authenticated;
 grant execute on function public.join_family(text, text) to authenticated;
+
+-- Canlı güncelleme (Aşama 3): ürün ve üye değişiklikleri Supabase Realtime ile uygulamaya gider.
+-- Haberler RLS'ye göre süzülür; silme olayı süzülmez ama bu tablolarda silme izni yok.
+alter publication supabase_realtime add table public.items, public.members;

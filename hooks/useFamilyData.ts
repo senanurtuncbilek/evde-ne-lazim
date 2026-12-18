@@ -1,10 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 import { DONE_VISIBILITY_MS, Item, ItemAction, Member, transitionFor } from '@/lib/items';
 import { supabase } from '@/lib/supabase';
 
 // Sunucudaki aile verisi. react-query sonucu hafızada tutar; değişiklikten sonra listeyi yeniden çeker.
 const ITEMS_PAGE_SIZE = 500;
+
+// Canlı güncelleme: ailenin ürün ya da üye tablosunda bir değişiklik olunca sunucu haber verir, liste yeniden çekilir.
+// Supabase bu haberi aile kilitlerine (RLS) göre süzer: başka bir ailenin değişikliği buraya gelmez.
+export function useLiveFamily(familyId: string) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const filter = `family_id=eq.${familyId}`;
+    const channel = supabase
+      .channel(`family-${familyId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'items', filter }, () =>
+        queryClient.invalidateQueries({ queryKey: ['items', familyId] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter }, () =>
+        queryClient.invalidateQueries({ queryKey: ['members', familyId] }))
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [familyId, queryClient]);
+}
 
 export function useItems(familyId: string) {
   return useQuery({
