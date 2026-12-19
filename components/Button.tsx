@@ -2,8 +2,8 @@ import { Feather } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
-import { colors, disabledOpacity, pressedOpacity, radius, touch, type } from '@/constants/theme';
-import { useDoor } from '@/hooks/useDoor';
+import { disabledOpacity, pressedOpacity, radius, touch, type Palette, type } from '@/constants/theme';
+import { useColors, useStyles } from '@/hooks/useColors';
 
 type ButtonProps = {
   label: string;
@@ -15,7 +15,6 @@ type ButtonProps = {
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
   labelStyle?: StyleProp<TextStyle>;
-  onDoor?: boolean; // buton notun değil kapının üstünde: koyu modda kapının renklerini alır
 };
 
 // minHeight sayesinde düğmeler büyük metin ayarında içeriğe göre uzar.
@@ -29,15 +28,10 @@ export function Button({
   accessibilityLabel,
   style,
   labelStyle,
-  onDoor = false,
 }: ButtonProps) {
-  const door = useDoor();
-  const color =
-    variant === 'primary'
-      ? onDoor ? door.buttonText : colors.onNavy
-      : variant === 'textMuted'
-        ? onDoor ? door.muted : colors.muted
-        : onDoor && variant === 'text' ? door.text : colors.navy;
+  const colors = useColors();
+  const variants = useStyles(makeVariants);
+  const color = variant === 'primary' ? colors.onNavy : variant === 'textMuted' ? colors.muted : colors.navy;
   const font =
     variant === 'text' ? type.smallStrong : variant === 'textMuted' ? type.small : size === 'lg' ? type.buttonLg : type.button;
   return (
@@ -51,7 +45,6 @@ export function Button({
         styles.base,
         sizes[size],
         variants[variant],
-        onDoor && variant === 'primary' && { backgroundColor: door.buttonBg },
         pressed && styles.pressed,
         disabled && styles.disabled,
         style,
@@ -77,7 +70,8 @@ const sizes = StyleSheet.create({
   text: { minHeight: touch.text, paddingHorizontal: 8, paddingVertical: 6 },
 });
 
-const variants = StyleSheet.create({
+const makeVariants = (colors: Palette) =>
+  StyleSheet.create({
   primary: { backgroundColor: colors.navy },
   secondary: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.fieldBorder },
   soft: { backgroundColor: colors.secondary },

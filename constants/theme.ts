@@ -1,4 +1,5 @@
-// Eve Ne Lazım? — Kapı Notları. Koyu modda sadece kapı koyulaşır; notlar, pencereler ve mıknatıslar aynı kalır.
+// Eve Ne Lazım? — Kapı Notları. İki renk takımı: açık ve koyu. Ekranlar useColors() ile seçili takımı alır.
+// Mıknatıslar iki takımda da aynı renkte kalır (buzdolabındaki gerçek mıknatıs gibi).
 
 const brand = {
   door: '#DFEBE4',
@@ -6,43 +7,48 @@ const brand = {
   rust: '#C44B30',
   paper: '#FFFFFF',
   secondary: '#E2E7F0',
-} as const;
+};
 
-export const colors = {
+const light = {
   ...brand,
   doorDeep: '#CFE0D5',    // uygulama ikonu zemini
   paperSoft: '#F4F8F5',  // ikincil ürün kartları
   line: '#E7EAF0',        // liste ayracı
   noteLine: '#B9C7BF',    // uygulama ikonundaki not çizgileri
   fieldBorder: '#7C8B9E', // beyaz yazı alanının kenarı
-  onNavy: brand.paper,
+  onNavy: brand.paper,    // navy zeminin (ana buton, seçili seçenek) üstündeki yazı
   ink: brand.navy,
   muted: '#526378',       // ikincil metin
+  danger: '#A93D27',      // hata ve "sil/ayrıl" yazıları; pasın koyusu, kapıda 5:1, kartta 6:1 okunur
   scrim: 'rgba(32, 54, 92, 0.40)',
-} as const;
+  statusBar: 'dark' as 'dark' | 'light', // saat ve pil simgeleri
+};
 
-// Kapının kendisi ve üstünde duran yazılar (başlık, grup adı, boş liste, kapıdaki butonlar). useDoor() seçer.
-export const doorThemes = {
-  light: {
-    door: brand.door,
-    text: brand.navy,
-    muted: '#526378',
-    accent: '#A93D27',        // kapıdaki hata ve "Aileden ayrıl"; pas renginin koyusu, kapıda 5:1 okunur
-    buttonBg: brand.navy,     // kapıdaki ana buton ("Ürün ekle")
-    buttonText: brand.paper,
-    statusBar: 'dark',
-  },
-  dark: {
-    door: '#1C2723',
-    text: '#EEF4F0',
-    muted: '#A3B4AB',
-    accent: '#F4927A',
-    buttonBg: brand.paper,
-    buttonText: brand.navy,
-    statusBar: 'light',
-  },
-} as const;
-export type DoorTheme = (typeof doorThemes)[keyof typeof doorThemes];
+// Koyu: kapı koyu yeşil, kartlar ondan biraz açık. "navy" artık açık renk: yazılar ve ana butonlar açık,
+// ana butonun yazısı koyu. Karşıtlıklar: yazı kartta 11:1, soluk yazı 6:1, hata 5.4:1.
+const dark: typeof light = {
+  ...light,
+  door: '#1C2723',
+  doorDeep: '#2E3D37',
+  paper: '#2A3832',
+  paperSoft: '#25322D',
+  secondary: '#3A4B44',
+  line: '#36463F',
+  noteLine: '#4E6159',
+  fieldBorder: '#82968D',
+  navy: '#EEF4F0',
+  onNavy: '#1C2723',
+  ink: '#EEF4F0',
+  muted: '#A9BAB1',
+  danger: '#F4927A',
+  scrim: 'rgba(0, 0, 0, 0.55)',
+  statusBar: 'light',
+};
+
+export const palettes = { light, dark } as const;
+export type Palette = typeof light;
+// Renk takımına bağlı olmayan yerler (mıknatıslar) için açık takım.
+export const colors = light;
 
 // Aile mıknatısları — katılma sırasına göre atanır (index 0 = aileyi kuran).
 // 6'dan fazla üyede renkler başa dönerek tekrar eder; harf ve isim ayırt eder.

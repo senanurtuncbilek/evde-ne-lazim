@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import { AppState } from "react-native";
 
 import { ErrorView } from "@/components/ErrorView";
-import { useDoor } from "@/hooks/useDoor";
+import { useColors } from "@/hooks/useColors";
 import { useSessionStore } from "@/store/sessionStore";
 
 // Fontlar ve oturum hazır olana kadar açılış ekranı açık kalır.
@@ -50,7 +50,7 @@ export default function RootLayout() {
   const member = useSessionStore((s) => s.member);
   const load = useSessionStore((s) => s.load);
   const { t } = useTranslation();
-  const door = useDoor();
+  const colors = useColors();
 
   useEffect(() => {
     load();
@@ -67,7 +67,7 @@ export default function RootLayout() {
   if (status === "error") {
     return (
       <>
-        <StatusBar style={door.statusBar} />
+        <StatusBar style={colors.statusBar} />
         <ErrorView message={t("error.server")} onRetry={load} />
       </>
     );
@@ -75,11 +75,11 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style={door.statusBar} />
+      <StatusBar style={colors.statusBar} />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: door.door },
+          contentStyle: { backgroundColor: colors.door },
         }}
       >
         {/* Aileye üye olan liste ve aile ekranlarını, olmayan sadece Hoş geldin'i görür. */}

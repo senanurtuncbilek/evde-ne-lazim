@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
-import { colors, magnetNeutral, magnetPalette, radius, shadow, type } from '@/constants/theme';
+import { magnetNeutral, magnetPalette, radius, shadow, type } from '@/constants/theme';
+import { useColors } from '@/hooks/useColors';
 import type { Member } from '@/lib/items';
 
 type MagnetColor = { bg: string; fg: string };
@@ -18,6 +19,7 @@ type MagnetProps = { color: MagnetColor; size: 26 | 30 | 32 | 36 | 40; initial?:
 // Bir kişiyi gösteren yuvarlak mıknatıs. Süs: ekran okuyucu okumaz, anlamı yanındaki isim taşır.
 export function Magnet({ color, size, initial, children }: MagnetProps) {
   const small = size <= 30;
+  const colors = useColors(); // kenar halkası kartın renginde: mıknatıs karta yapışık görünür
   return (
     <View
       accessibilityElementsHidden

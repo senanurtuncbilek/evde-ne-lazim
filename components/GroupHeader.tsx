@@ -1,28 +1,30 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, type DoorTheme, type } from '@/constants/theme';
+import { type Palette, type } from '@/constants/theme';
+import { useStyles } from '@/hooks/useColors';
 
-// door: başlık kapının üstünde duruyorsa (notun üstünde değil) yazı kapının renklerini alır.
-type GroupHeaderProps = { title: string; count: number; note?: string; style?: StyleProp<ViewStyle>; door?: DoorTheme };
+type GroupHeaderProps = { title: string; count: number; note?: string; style?: StyleProp<ViewStyle> };
 
 // Grup başlığı: "Alınacak 3", "Aile üyeleri 2". İsteğe bağlı sağda kısa not ("24 saatte kalkar").
-export function GroupHeader({ title, count, note, style, door }: GroupHeaderProps) {
+export function GroupHeader({ title, count, note, style }: GroupHeaderProps) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={[styles.row, style]}>
       <View style={styles.titleRow}>
-        <Text style={[styles.title, door && { color: door.text }]} accessibilityRole="header">
+        <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
         <View style={styles.countBadge}>
           <Text style={styles.count}>{count}</Text>
         </View>
       </View>
-      {note && <Text style={[styles.note, door && { color: door.muted }]}>{note}</Text>}
+      {note && <Text style={styles.note}>{note}</Text>}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   // flexWrap: büyük yazıda not alt satıra iner, kesilmez.
   row: {
     flexDirection: 'row',

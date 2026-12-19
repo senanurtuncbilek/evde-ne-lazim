@@ -18,9 +18,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { Magnet } from '@/components/Magnet';
-import { colors, layout, magnetNeutral, magnetPalette, radius, shadow, type } from '@/constants/theme';
+import { layout, magnetNeutral, magnetPalette, radius, shadow, type Palette, type } from '@/constants/theme';
 import { useBottomInset } from '@/hooks/useBottomInset';
-import { useDoor } from '@/hooks/useDoor';
+import { useColors, useStyles } from '@/hooks/useColors';
 import { initialOf } from '@/lib/items';
 import { useSessionStore } from '@/store/sessionStore';
 
@@ -33,7 +33,7 @@ export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const bottomInset = useBottomInset();
   const { t } = useTranslation();
-  const door = useDoor();
+  const styles = useStyles(makeStyles);
   const createFamily = useSessionStore((s) => s.createFamily);
   const joinFamily = useSessionStore((s) => s.joinFamily);
 
@@ -84,17 +84,17 @@ export default function WelcomeScreen() {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
-        style={[styles.screen, { backgroundColor: door.door }]}
+        style={styles.screen}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.container,
           { paddingTop: insets.top + layout.welcomeTopExtra, paddingBottom: bottomInset + layout.bottomExtra },
         ]}>
         <AppMark />
-        <Text style={[styles.title, { color: door.text }]} accessibilityRole="header">
+        <Text style={styles.title} accessibilityRole="header">
           Eve Ne Lazım?
         </Text>
-        <Text style={[styles.subtitle, { color: door.muted }]}>{t('welcome.subtitle')}</Text>
+        <Text style={styles.subtitle}>{t('welcome.subtitle')}</Text>
 
         <View style={styles.note}>
           <Field
@@ -132,20 +132,19 @@ export default function WelcomeScreen() {
         <View style={styles.flex} />
 
         <View style={styles.buttons}>
-          {problem && <Text style={[styles.error, { color: door.accent }]}>{problem}</Text>}
+          {problem && <Text style={styles.error}>{problem}</Text>}
           {mode === 'create' ? (
             <>
-              <Button label={t('welcome.create')} size="lg" onDoor disabled={!canCreate} onPress={() => submit('create')} />
+              <Button label={t('welcome.create')} size="lg" disabled={!canCreate} onPress={() => submit('create')} />
               <Button label={t('welcome.join')} variant="secondary" size="lg" onPress={() => setMode('join')} />
             </>
           ) : (
             <>
-              <Button label={t('welcome.joinSubmit')} size="lg" onDoor disabled={!canJoin} onPress={() => submit('join')} />
+              <Button label={t('welcome.joinSubmit')} size="lg" disabled={!canJoin} onPress={() => submit('join')} />
               <Button
                 label={t('welcome.createInstead')}
                 variant="text"
                 size="text"
-                onDoor
                 disabled={!canCreate}
                 onPress={() => submit('create')}
                 labelStyle={type.label}
@@ -168,6 +167,8 @@ type FieldProps = TextInputProps & {
 
 // Etiketli yazı alanı (tasarım §5.6): odakta lacivert kenar; altında açıklama ya da hata.
 function Field({ label, hint, error, trailing, inputStyle, ...input }: FieldProps) {
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
@@ -194,6 +195,7 @@ function Field({ label, hint, error, trailing, inputStyle, ...input }: FieldProp
 
 // Marka işareti: buzdolabı kapısında not ve mercan mıknatıs. Süs; ekran okuyucu okumaz.
 function AppMark() {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.appMark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={styles.appMarkNote}>
@@ -203,16 +205,17 @@ function AppMark() {
       </View>
       <View style={styles.appMarkMagnet}>
         <Magnet size={32} color={magnetPalette[0]}>
-          <Feather name="check" size={14} color={colors.onNavy} />
+          <Feather name="check" size={14} color={magnetPalette[0].fg} />
         </Magnet>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   flex: { flex: 1 },
-  screen: { flex: 1 },
+  screen: { flex: 1, backgroundColor: colors.door },
   container: { flexGrow: 1, width: '100%', maxWidth: 580, alignSelf: 'center', paddingHorizontal: layout.screenX },
   appMark: {
     width: 96,
@@ -238,8 +241,8 @@ const styles = StyleSheet.create({
   appMarkLine: { height: 5, borderRadius: 3, backgroundColor: colors.noteLine },
   appMarkLineFirst: { backgroundColor: colors.navy },
   appMarkMagnet: { position: 'absolute', left: 32, top: 10 },
-  title: { ...type.welcomeTitle, marginTop: 18 },
-  subtitle: { ...type.body, marginTop: 8 },
+  title: { ...type.welcomeTitle, color: colors.navy, marginTop: 18 },
+  subtitle: { ...type.body, color: colors.muted, marginTop: 8 },
   note: { gap: 14, marginTop: 18, padding: 14, borderRadius: radius.note, backgroundColor: colors.paper, boxShadow: shadow.note },
   field: { gap: 6 },
   label: { ...type.label, color: colors.ink },
@@ -274,6 +277,6 @@ const styles = StyleSheet.create({
     borderColor: colors.fieldBorder,
   },
   hint: { ...type.helper, color: colors.muted },
-  error: { ...type.helper, color: colors.rust },
+  error: { ...type.helper, color: colors.danger },
   buttons: { gap: 8, marginTop: 18 },
 });

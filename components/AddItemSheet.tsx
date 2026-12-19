@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { colors, layout, pressedOpacity, radius, touch, type } from '@/constants/theme';
+import { layout, pressedOpacity, radius, touch, type Palette, type } from '@/constants/theme';
+import { useColors, useStyles } from '@/hooks/useColors';
 import { useBottomInset } from '@/hooks/useBottomInset';
 
 // onAdd: zaten listedeyse false döner. Değilse kaydı başlatır ve kayıt başarılı olunca close'u çağırır.
@@ -21,6 +22,8 @@ type AddItemSheetProps = {
 // "Ürün ekle" alt penceresi: Modal + KeyboardAvoidingView, yazı alanı otomatik açılır.
 export function AddItemSheet({ visible, saving, failed, onClose, onAdd, initialName = '', onDelete }: AddItemSheetProps) {
   const { t } = useTranslation();
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const bottomInset = useBottomInset();
   const editing = onDelete !== undefined;
   const [name, setName] = useState(initialName);
@@ -96,7 +99,8 @@ export function AddItemSheet({ visible, saving, failed, onClose, onAdd, initialN
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   flex: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: colors.scrim },
   sheet: {
@@ -129,6 +133,6 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   inputFocused: { borderWidth: 2, borderColor: colors.navy },
-  duplicate: { ...type.helper, color: colors.rust },
-  delete: { color: colors.rust },
+  duplicate: { ...type.helper, color: colors.danger },
+  delete: { color: colors.danger },
 });

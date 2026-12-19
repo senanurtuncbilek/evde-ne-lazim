@@ -13,8 +13,8 @@ import { Button } from '@/components/Button';
 import { ErrorView } from '@/components/ErrorView';
 import { GroupHeader } from '@/components/GroupHeader';
 import { ItemCard } from '@/components/ItemCard';
-import { colors, layout, pressedOpacity, radius, type } from '@/constants/theme';
-import { useDoor } from '@/hooks/useDoor';
+import { layout, pressedOpacity, radius, type Palette, type } from '@/constants/theme';
+import { useColors, useStyles } from '@/hooks/useColors';
 import { STALE, useAddItem, useEditItem, useItemAction, useItems, useLiveFamily, useMembers } from '@/hooks/useFamilyData';
 import { isDuplicate, isVisible, Item, ItemStatus, Member } from '@/lib/items';
 import { registerForPush } from '@/lib/notifications';
@@ -31,7 +31,8 @@ export default function ListScreen() {
   const member = useSessionStore((s) => s.member) as Member;
   const insets = useSafeAreaInsets();
   const { t, i18n } = useTranslation();
-  const door = useDoor();
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
   const reduceMotion = useReducedMotion();
@@ -114,7 +115,7 @@ export default function ListScreen() {
     <RefreshControl
       refreshing={itemsQuery.isRefetching || membersQuery.isRefetching}
       onRefresh={refresh}
-      tintColor={door.text}
+      tintColor={colors.navy}
       colors={[colors.navy]}
     />
   );
@@ -124,10 +125,10 @@ export default function ListScreen() {
     <View style={styles.listHeader}>
       <View style={styles.hero}>
         <View style={styles.heroCopy}>
-          <Text style={[styles.title, { color: door.text }]} accessibilityRole="header" accessibilityLabel={t('list.titleA11y')}>
+          <Text style={styles.title} accessibilityRole="header" accessibilityLabel={t('list.titleA11y')}>
             {t('list.title')}
           </Text>
-          <Text style={[styles.heroCount, { color: door.muted }]}>{t('list.remaining', { count: remaining })}</Text>
+          <Text style={styles.heroCount}>{t('list.remaining', { count: remaining })}</Text>
         </View>
         <View style={styles.artwork} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Animated.View style={[styles.sprite, spritePosition]}>
@@ -141,7 +142,7 @@ export default function ListScreen() {
 
   let content;
   if (itemsQuery.isPending) {
-    content = <ActivityIndicator style={styles.flex} color={door.text} />;
+    content = <ActivityIndicator style={styles.flex} color={colors.navy} />;
   } else if (itemsQuery.isError && !itemsQuery.data) {
     content = <ErrorView message={t('list.loadFailed')} onRetry={refresh} />;
   } else if (sections.length === 0) {
@@ -153,8 +154,8 @@ export default function ListScreen() {
         alwaysBounceVertical>
         {listHeader}
         <View style={styles.empty}>
-          <Text style={[styles.emptyTitle, { color: door.text }]}>{t('list.emptyTitle')}</Text>
-          <Text style={[styles.emptyText, { color: door.muted }]}>{t('list.emptyText')}</Text>
+          <Text style={styles.emptyTitle}>{t('list.emptyTitle')}</Text>
+          <Text style={styles.emptyText}>{t('list.emptyText')}</Text>
         </View>
       </ScrollView>
     );
@@ -193,7 +194,6 @@ export default function ListScreen() {
               count={section.data.length}
               note={section.status === 'done' ? t('list.doneNote') : undefined}
               style={styles.groupHeader}
-              door={section.status === 'todo' ? undefined : door} // Alınacak başlığı notun üstünde, diğerleri kapıda
             />
           </View>
         )}
@@ -205,13 +205,13 @@ export default function ListScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: door.door }]}>
+    <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + layout.headerTopExtra }]}>
         <View style={styles.brand}>
-          <View style={[styles.brandIcon, { backgroundColor: door.text }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Feather name="file-text" size={16} color={door.door} />
+          <View style={styles.brandIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Feather name="file-text" size={16} color={colors.onNavy} />
           </View>
-          <Text style={[styles.brandText, { color: door.text }]}>Eve Ne Lazım?</Text>
+          <Text style={styles.brandText}>Eve Ne Lazım?</Text>
         </View>
         <Button
           label={t('list.family')}
@@ -225,15 +225,15 @@ export default function ListScreen() {
 
       {problem && (
         <View style={styles.problem}>
-          <Feather name={offline ? 'wifi-off' : 'alert-circle'} size={16} color={colors.rust} />
+          <Feather name={offline ? 'wifi-off' : 'alert-circle'} size={16} color={colors.danger} />
           <Text style={styles.problemText}>{problem}</Text>
         </View>
       )}
 
       {content}
 
-      <View style={[styles.footer, { backgroundColor: door.door, paddingBottom: insets.bottom + layout.bottomExtra }]}>
-        <Button label={t('list.addItem')} icon="plus" size="lg" onDoor disabled={offline} onPress={() => setAdding(true)} />
+      <View style={[styles.footer, { paddingBottom: insets.bottom + layout.bottomExtra }]}>
+        <Button label={t('list.addItem')} icon="plus" size="lg" disabled={offline} onPress={() => setAdding(true)} />
       </View>
 
       <AddItemSheet
@@ -290,6 +290,8 @@ export default function ListScreen() {
 
 function InviteBanner({ onPress }: { onPress: () => void }) {
   const { t } = useTranslation();
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -308,20 +310,21 @@ function InviteBanner({ onPress }: { onPress: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   flex: { flex: 1 },
-  screen: { flex: 1, width: '100%', maxWidth: 580, alignSelf: 'center' },
+  screen: { flex: 1, width: '100%', maxWidth: 580, alignSelf: 'center', backgroundColor: colors.door },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: layout.screenX },
   brand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brandIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  brandText: { ...type.brand, flexShrink: 1 },
+  brandIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.navy },
+  brandText: { ...type.brand, color: colors.navy, flexShrink: 1 },
   familyButton: { backgroundColor: colors.paperSoft, flexShrink: 1 },
   listContent: { paddingHorizontal: layout.screenX, paddingBottom: 12 },
   listHeader: { gap: 10, marginBottom: 12 },
   hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 14, paddingBottom: 2 },
   heroCopy: { flex: 1, minWidth: 0, gap: 6 },
-  title: { ...type.listTitle },
-  heroCount: { ...type.person },
+  title: { ...type.listTitle, color: colors.navy },
+  heroCount: { ...type.person, color: colors.muted },
   artwork: { width: MAGNET_FRAME.width, height: MAGNET_FRAME.height, overflow: 'hidden' },
   sprite: { width: MAGNET_FRAME.width * MAGNET_FRAME.columns, height: MAGNET_FRAME.height * MAGNET_FRAME.rows },
   todoTop: { paddingHorizontal: 11, paddingTop: 9, borderTopLeftRadius: radius.note, borderTopRightRadius: radius.note, backgroundColor: colors.paper },
@@ -336,11 +339,11 @@ const styles = StyleSheet.create({
   inviteTitle: { ...type.label, color: colors.navy },
   inviteText: { ...type.note, color: colors.muted },
   problem: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: layout.screenX, marginTop: 10, padding: 10, borderRadius: radius.button, backgroundColor: colors.paper },
-  problemText: { ...type.helper, color: colors.rust, flex: 1 },
+  problemText: { ...type.helper, color: colors.danger, flex: 1 },
   emptyContent: { flexGrow: 1 },
   empty: { flex: 1, minHeight: 150, justifyContent: 'center', gap: 5, paddingHorizontal: 12, paddingBottom: 20 },
-  emptyTitle: { ...type.emptyTitle, textAlign: 'center' },
-  emptyText: { ...type.helper, textAlign: 'center' },
-  footer: { paddingHorizontal: layout.screenX, paddingTop: 8 },
+  emptyTitle: { ...type.emptyTitle, color: colors.navy, textAlign: 'center' },
+  emptyText: { ...type.helper, color: colors.muted, textAlign: 'center' },
+  footer: { backgroundColor: colors.door, paddingHorizontal: layout.screenX, paddingTop: 8 },
   pressed: { opacity: pressedOpacity },
 });

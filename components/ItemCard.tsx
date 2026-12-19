@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Magnet, magnetColor } from '@/components/Magnet';
-import { colors, pressedOpacity, radius, type } from '@/constants/theme';
+import { pressedOpacity, radius, type Palette, type } from '@/constants/theme';
+import { useColors, useStyles } from '@/hooks/useColors';
 import { byLabel, initialOf, Item, ItemAction, Member } from '@/lib/items';
 
 type ItemCardProps = {
@@ -18,6 +19,8 @@ type ItemCardProps = {
 
 export function ItemCard({ item, me, members, onAction, onEdit, disabled }: ItemCardProps) {
   const { t } = useTranslation();
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const by = byLabel(item, me, members);
   const label = by && t(`item.${by.key}`, { name: by.name ?? t('item.someone') });
   const name = item.name;
@@ -90,7 +93,8 @@ export function ItemCard({ item, me, members, onAction, onEdit, disabled }: Item
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   todo: { minHeight: 53, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line, paddingVertical: 4 },
   note: { minHeight: 55, flexWrap: 'wrap', borderRadius: radius.button, backgroundColor: colors.paperSoft, paddingLeft: 11, paddingRight: 7, paddingVertical: 5 },

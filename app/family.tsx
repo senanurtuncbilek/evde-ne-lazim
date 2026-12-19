@@ -11,8 +11,8 @@ import { Button } from '@/components/Button';
 import { ErrorView } from '@/components/ErrorView';
 import { GroupHeader } from '@/components/GroupHeader';
 import { Magnet, magnetColor } from '@/components/Magnet';
-import { colors, layout, pressedOpacity, radius, shadow, type } from '@/constants/theme';
-import { useDoor } from '@/hooks/useDoor';
+import { layout, pressedOpacity, radius, shadow, type Palette, type } from '@/constants/theme';
+import { useColors, useStyles } from '@/hooks/useColors';
 import { useInviteCode, useMembers, useRemoveMember } from '@/hooks/useFamilyData';
 import { initialOf, Member } from '@/lib/items';
 import { useSessionStore } from '@/store/sessionStore';
@@ -24,7 +24,8 @@ export default function FamilyScreen() {
   const member = useSessionStore((s) => s.member) as Member;
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const door = useDoor();
+  const colors = useColors();
+  const styles = useStyles(makeStyles);
   const codeQuery = useInviteCode(member.family_id);
   const membersQuery = useMembers(member.family_id);
   const removeMember = useRemoveMember(member.family_id);
@@ -40,7 +41,7 @@ export default function FamilyScreen() {
   }, [copied]);
 
   const failedText = (
-    <Text style={[styles.error, { color: door.accent }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+    <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
       {t('common.saveFailed')}
     </Text>
   );
@@ -55,7 +56,7 @@ export default function FamilyScreen() {
   if (waitingForNet) {
     content = <ErrorView message={t('family.offline')} />;
   } else if (codeQuery.isPending || membersQuery.isPending) {
-    content = <ActivityIndicator style={styles.flex} color={door.text} />;
+    content = <ActivityIndicator style={styles.flex} color={colors.navy} />;
   } else if (!code || membersQuery.isError) {
     content = (
       <ErrorView
@@ -70,7 +71,7 @@ export default function FamilyScreen() {
     content = (
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.membersSection}>
-          <GroupHeader title={t('family.members')} count={members.length} door={door} />
+          <GroupHeader title={t('family.members')} count={members.length} />
           <View style={styles.membersCard}>
             {members.map((m, index) => (
               <View key={m.user_id} style={[styles.memberRow, index < members.length - 1 && styles.memberDivider]}>
@@ -174,9 +175,8 @@ export default function FamilyScreen() {
           <Button
             label={t('family.leave')}
             variant="text"
-            onDoor
             disabled={offline || removeMember.isPending}
-            labelStyle={{ color: door.accent }}
+            labelStyle={styles.leaveLabel}
             onPress={() => {
               removeMember.reset();
               setConfirming(member.user_id);
@@ -188,7 +188,7 @@ export default function FamilyScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: door.door }]}>
+    <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + layout.headerTopExtra }]}>
         <Pressable
           accessibilityRole="button"
@@ -199,7 +199,7 @@ export default function FamilyScreen() {
           <Feather name="arrow-left" size={19} color={colors.navy} />
           <Text style={styles.backText}>{t('family.back')}</Text>
         </Pressable>
-        <Text style={[styles.title, { color: door.text }]} accessibilityRole="header">
+        <Text style={styles.title} accessibilityRole="header">
           {t('family.title')}
         </Text>
       </View>
@@ -211,6 +211,7 @@ export default function FamilyScreen() {
 // Görünüm ve dil: üçer seçenek. Seçim telefonda saklanır, hemen uygulanır (store/settingsStore.ts).
 function Settings() {
   const { t } = useTranslation();
+  const styles = useStyles(makeStyles);
   const { theme, language, setTheme, setLanguage } = useSettingsStore();
   return (
     <View style={styles.settings}>
@@ -247,6 +248,7 @@ type ChoiceRowProps<T extends string> = {
 };
 
 function ChoiceRow<T extends string>({ title, value, onChange, options }: ChoiceRowProps<T>) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.choiceGroup} accessibilityRole="radiogroup" accessibilityLabel={title}>
       <Text style={styles.choiceTitle} accessibilityRole="header">{title}</Text>
@@ -269,13 +271,14 @@ function ChoiceRow<T extends string>({ title, value, onChange, options }: Choice
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   flex: { flex: 1 },
-  screen: { flex: 1, width: '100%', maxWidth: 580, alignSelf: 'center' },
+  screen: { flex: 1, width: '100%', maxWidth: 580, alignSelf: 'center', backgroundColor: colors.door },
   header: { alignItems: 'flex-start', gap: 10, paddingHorizontal: layout.screenX, paddingBottom: 6 },
   backLink: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.button, backgroundColor: colors.paperSoft },
   backText: { ...type.label, color: colors.navy },
-  title: { ...type.screenTitle },
+  title: { ...type.screenTitle, color: colors.navy },
   content: { gap: 14, paddingHorizontal: layout.screenX, paddingTop: 12 },
   inviteCard: {
     gap: 8,
@@ -307,7 +310,8 @@ const styles = StyleSheet.create({
   confirm: { flexBasis: '100%', gap: 10 },
   confirmText: { ...type.helper, color: colors.ink },
   confirmButtons: { flexDirection: 'row', gap: 8 },
-  error: { ...type.helper },
+  error: { ...type.helper, color: colors.danger },
+  leaveLabel: { color: colors.danger },
   leave: { gap: 10, padding: 15, backgroundColor: colors.paper, borderRadius: radius.note },
   settings: { gap: 14, padding: 15, backgroundColor: colors.paper, borderRadius: radius.note, boxShadow: shadow.note },
   choiceGroup: { gap: 8 },
