@@ -126,7 +126,9 @@ export function useInviteCode(familyId: string) {
   return useQuery({
     queryKey: ['family', familyId],
     ...initial,
-    staleTime: Infinity, // davet kodu sadece biri aileden çıkarılınca değişir; o zaman yeniden çekilir
+    // Kod biri çıkarılınca değişir. Uygulama o sırada kapalıysa canlı haber gelmez; telefondaki kayıt eski kalır.
+    // Bu yüzden 30 sn'den eskiyse Aile ekranı her açılışta yeniden çeker (üyelerle aynı kural).
+    staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('families')
