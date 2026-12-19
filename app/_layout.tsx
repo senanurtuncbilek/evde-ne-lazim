@@ -1,3 +1,5 @@
+import "@/lib/i18n"; // dil ilk ekrandan önce hazır olsun
+
 import { Baloo2_700Bold, Baloo2_800ExtraBold } from "@expo-google-fonts/baloo-2";
 import {
   Nunito_600SemiBold,
@@ -11,10 +13,11 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { AppState } from "react-native";
 
 import { ErrorView } from "@/components/ErrorView";
-import { colors } from "@/constants/theme";
+import { useDoor } from "@/hooks/useDoor";
 import { useSessionStore } from "@/store/sessionStore";
 
 // Fontlar ve oturum hazır olana kadar açılış ekranı açık kalır.
@@ -46,6 +49,8 @@ export default function RootLayout() {
   const status = useSessionStore((s) => s.status);
   const member = useSessionStore((s) => s.member);
   const load = useSessionStore((s) => s.load);
+  const { t } = useTranslation();
+  const door = useDoor();
 
   useEffect(() => {
     load();
@@ -61,20 +66,20 @@ export default function RootLayout() {
 
   if (status === "error") {
     return (
-      <ErrorView
-        message="Sunucuya ulaşılamadı. İnternet bağlantını kontrol et."
-        onRetry={load}
-      />
+      <>
+        <StatusBar style={door.statusBar} />
+        <ErrorView message={t("error.server")} onRetry={load} />
+      </>
     );
   }
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="dark" />
+      <StatusBar style={door.statusBar} />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: colors.door },
+          contentStyle: { backgroundColor: door.door },
         }}
       >
         {/* Aileye üye olan liste ve aile ekranlarını, olmayan sadece Hoş geldin'i görür. */}

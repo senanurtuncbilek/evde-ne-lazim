@@ -1,17 +1,21 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { colors, type } from '@/constants/theme';
+import { type } from '@/constants/theme';
+import { useDoor } from '@/hooks/useDoor';
 
 type ErrorViewProps = { message: string; onRetry?: () => void }; // onRetry yoksa buton gösterilmez
 
 // Sunucuya ulaşılamadığında gösterilir (ör. internet yok).
 export function ErrorView({ message, onRetry }: ErrorViewProps) {
+  const { t } = useTranslation();
+  const door = useDoor();
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Bağlanamadık</Text>
-      <Text style={styles.message}>{message}</Text>
-      {onRetry && <Button label="Tekrar dene" size="lg" onPress={onRetry} style={styles.button} />}
+    <View style={[styles.container, { backgroundColor: door.door }]}>
+      <Text style={[styles.title, { color: door.text }]}>{t('error.title')}</Text>
+      <Text style={[styles.message, { color: door.muted }]}>{message}</Text>
+      {onRetry && <Button label={t('error.retry')} size="lg" onDoor onPress={onRetry} style={styles.button} />}
     </View>
   );
 }
@@ -23,9 +27,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
     paddingHorizontal: 40,
-    backgroundColor: colors.door,
   },
-  title: { ...type.emptyTitle, color: colors.navy, textAlign: 'center' },
-  message: { ...type.body, color: colors.muted, textAlign: 'center' },
+  title: { ...type.emptyTitle, textAlign: 'center' },
+  message: { ...type.body, textAlign: 'center' },
   button: { marginTop: 8 },
 });

@@ -2,11 +2,11 @@
   "expo": {
     "name": "Eve Ne Lazım?",
     "slug": "eve-ne-lazim",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "evdenelazim",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.senanurtuncbilek.evenelazim"
@@ -32,7 +32,11 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#DFEBE4"
+          "backgroundColor": "#DFEBE4",
+          "dark": {
+            "image": "./assets/images/splash-icon.png",
+            "backgroundColor": "#1C2723"
+          }
         }
       ],
       "expo-asset",
@@ -47,7 +51,8 @@
       ],
       "expo-font",
       "expo-image",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true

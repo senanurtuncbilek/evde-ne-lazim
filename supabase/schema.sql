@@ -469,3 +469,77 @@ revoke execute on function public.members_color() from public, anon, authenticat
 drop trigger if exists members_color on public.members;
 create trigger members_color before insert on public.members
   for each row execute function public.members_color();
+
+-- Bildirim dili (2026-12-19): her telefon bildirimi kendi seçtiği dilde alır (tr / en).
+-- Eski sürümler dil göndermez; push_lang varsayılanı 'tr' olduğu için onlar çalışmaya devam eder.
+alter table public.push_tokens add column if not exists lang text not null default 'tr' check (lang in ('tr', 'en'));
+
+drop function if exists public.save_push_token(text);
+create or replace function public.save_push_token(push_token text, push_lang text default 'tr')
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.members where user_id = auth.uid()) then
+    raise exception 'not_member';
+  end if;
+  if push_token !~ '^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$' then
+    raise exception 'invalid_token';
+  end if;
+  if push_lang not in ('tr', 'en') then
+    raise exception 'invalid_lang';
+  end if;
+  insert into public.push_tokens (token, user_id, lang) values (push_token, auth.uid(), push_lang)
+  on conflict (token) do update set user_id = excluded.user_id, lang = excluded.lang, updated_at = now();
+end;
+$$;
+revoke execute on function public.save_push_token(text, text) from public, anon;
+grant execute on function public.save_push_token(text, text) to authenticated;
+
+create or replace function public.notify_family()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  actor uuid := auth.uid();
+  actor_name text;
+  kind text;
+  messages jsonb;
+begin
+  if tg_op = 'INSERT' then
+    kind := 'added';
+  elsif old.status = 'todo' and new.status = 'doing' then
+    kind := 'buying';
+  elsif old.status = 'doing' and new.status = 'done' then
+    kind := 'bought';
+  else
+    return null;
+  end if;
+  if tg_op = 'UPDATE' then
+    select name into actor_name from public.members where user_id = coalesce(actor, new.by_user);
+  end if;
+
+  select jsonb_agg(jsonb_build_object('to', t.token, 'title', 'Eve Ne Lazım?', 'sound', 'default', 'body',
+    case
+      when kind = 'added' and t.lang = 'en' then 'A new item was added to the shopping list'
+      when kind = 'added' then 'Alışveriş listesine yeni ürün eklendi'
+      when kind = 'buying' and t.lang = 'en' then coalesce(actor_name, 'Someone') || ' is buying: ' || new.name
+      when kind = 'buying' then coalesce(actor_name, 'Biri') || ' alıyor: ' || new.name
+      when t.lang = 'en' then coalesce(actor_name, 'Someone') || ' bought: ' || new.name
+      else coalesce(actor_name, 'Biri') || ' aldı: ' || new.name
+    end))
+  into messages
+  from public.push_tokens t
+  join public.members m on m.user_id = t.user_id
+  where m.family_id = new.family_id and t.user_id is distinct from actor;
+
+  if messages is not null then
+    perform net.http_post(url := 'https://exp.host/--/api/v2/push/send', body := messages);
+  end if;
+  return null;
+end;
+$$;

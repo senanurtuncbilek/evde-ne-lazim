@@ -1,4 +1,5 @@
 import { Feather } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -16,14 +17,17 @@ type ItemCardProps = {
 };
 
 export function ItemCard({ item, me, members, onAction, onEdit, disabled }: ItemCardProps) {
-  const label = byLabel(item, me, members);
+  const { t } = useTranslation();
+  const by = byLabel(item, me, members);
+  const label = by && t(`item.${by.key}`, { name: by.name ?? t('item.someone') });
+  const name = item.name;
 
   if (item.status === 'todo') {
     return (
       <View style={[styles.row, styles.todo]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${item.name}, düzenle`}
+          accessibilityLabel={t('item.editA11y', { name })}
           accessibilityState={{ disabled }}
           disabled={disabled}
           onPress={onEdit}
@@ -31,7 +35,7 @@ export function ItemCard({ item, me, members, onAction, onEdit, disabled }: Item
           <Text style={styles.name}>{item.name}</Text>
           <Feather name="edit-2" size={14} color={colors.muted} />
         </Pressable>
-        <Button label="Ben alırım" variant="soft" accessibilityLabel={`${item.name} için ben alırım`} disabled={disabled} onPress={() => onAction('claim')} />
+        <Button label={t('item.claim')} variant="soft" accessibilityLabel={t('item.claimA11y', { name })} disabled={disabled} onPress={() => onAction('claim')} />
       </View>
     );
   }
@@ -49,17 +53,17 @@ export function ItemCard({ item, me, members, onAction, onEdit, disabled }: Item
         </View>
         <View style={styles.actions}>
           <Button
-            label="Vazgeç"
+            label={t('common.cancel')}
             variant="textMuted"
             size="text"
-            accessibilityLabel={`${item.name} için vazgeç`}
+            accessibilityLabel={t('item.cancelA11y', { name })}
             disabled={disabled}
             onPress={() => onAction('cancel')}
           />
           <Button
-            label="Aldım"
+            label={t('item.bought')}
             variant="soft"
-            accessibilityLabel={`${item.name} için aldım`}
+            accessibilityLabel={t('item.boughtA11y', { name })}
             disabled={disabled}
             onPress={() => onAction('bought')}
           />
@@ -75,10 +79,10 @@ export function ItemCard({ item, me, members, onAction, onEdit, disabled }: Item
         <Text style={styles.person}>{label}</Text>
       </View>
       <Button
-        label="Geri al"
+        label={t('item.undo')}
         variant="text"
         size="text"
-        accessibilityLabel={`${item.name} için geri al`}
+        accessibilityLabel={t('item.undoA11y', { name })}
         disabled={disabled}
         onPress={() => onAction('undo')}
       />

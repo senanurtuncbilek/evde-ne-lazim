@@ -1,5 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
   KeyboardAvoidingView,
@@ -19,6 +20,7 @@ import { Button } from '@/components/Button';
 import { Magnet } from '@/components/Magnet';
 import { colors, layout, magnetNeutral, magnetPalette, radius, shadow, type } from '@/constants/theme';
 import { useBottomInset } from '@/hooks/useBottomInset';
+import { useDoor } from '@/hooks/useDoor';
 import { initialOf } from '@/lib/items';
 import { useSessionStore } from '@/store/sessionStore';
 
@@ -30,6 +32,8 @@ const NOT_IN_CODE = /[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g;
 export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const bottomInset = useBottomInset();
+  const { t } = useTranslation();
+  const door = useDoor();
   const createFamily = useSessionStore((s) => s.createFamily);
   const joinFamily = useSessionStore((s) => s.joinFamily);
 
@@ -60,11 +64,9 @@ export default function WelcomeScreen() {
           : '';
       if (message === 'invalid_code') {
         setCodeNotFound(true);
-        AccessibilityInfo.announceForAccessibility('Bu kodla bir aile bulunamadı.'); // ekran okuyucu da duysun
+        AccessibilityInfo.announceForAccessibility(t('welcome.codeNotFound')); // ekran okuyucu da duysun
       } else {
-        const text = message === 'too_many_attempts'
-          ? 'Çok fazla yanlış kod denendi. Bir saat sonra tekrar dene.'
-          : 'Bağlanamadık. İnternet bağlantını kontrol edip tekrar dene.';
+        const text = message === 'too_many_attempts' ? t('welcome.tooMany') : t('welcome.cantConnect');
         setProblem(text);
         AccessibilityInfo.announceForAccessibility(text);
       }
@@ -82,26 +84,26 @@ export default function WelcomeScreen() {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
-        style={styles.screen}
+        style={[styles.screen, { backgroundColor: door.door }]}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.container,
           { paddingTop: insets.top + layout.welcomeTopExtra, paddingBottom: bottomInset + layout.bottomExtra },
         ]}>
         <AppMark />
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={[styles.title, { color: door.text }]} accessibilityRole="header">
           Eve Ne Lazım?
         </Text>
-        <Text style={styles.subtitle}>Evin eksiklerini tek listede gör, aynı şeyi iki kişi almasın.</Text>
+        <Text style={[styles.subtitle, { color: door.muted }]}>{t('welcome.subtitle')}</Text>
 
         <View style={styles.note}>
           <Field
-            label="Adın"
-            hint="Ailen seni bu adla ve kendi mıknatıs renginle görecek."
+            label={t('welcome.name')}
+            hint={t('welcome.nameHint')}
             trailing={preview}
             value={name}
             onChangeText={setName}
-            placeholder="Örn. Ayşe"
+            placeholder={t('welcome.namePlaceholder')}
             maxLength={20}
             autoCapitalize="words"
             textContentType="givenName"
@@ -109,16 +111,16 @@ export default function WelcomeScreen() {
 
           {mode === 'join' && (
             <Field
-              label="Davet kodu"
-              hint="Kodu aileyi kuran kişiden iste."
-              error={codeNotFound ? 'Bu kodla bir aile bulunamadı.' : undefined}
+              label={t('welcome.code')}
+              hint={t('welcome.codeHint')}
+              error={codeNotFound ? t('welcome.codeNotFound') : undefined}
               autoFocus
               value={code}
               onChangeText={(text) => {
                 setCode(text.toUpperCase().replace(NOT_IN_CODE, ''));
                 setCodeNotFound(false);
               }}
-              placeholder="6 karakter"
+              placeholder={t('welcome.codePlaceholder')}
               maxLength={6}
               autoCapitalize="characters"
               autoCorrect={false}
@@ -130,19 +132,20 @@ export default function WelcomeScreen() {
         <View style={styles.flex} />
 
         <View style={styles.buttons}>
-          {problem && <Text style={styles.error}>{problem}</Text>}
+          {problem && <Text style={[styles.error, { color: door.accent }]}>{problem}</Text>}
           {mode === 'create' ? (
             <>
-              <Button label="Aile kur" size="lg" disabled={!canCreate} onPress={() => submit('create')} />
-              <Button label="Davet koduyla katıl" variant="secondary" size="lg" onPress={() => setMode('join')} />
+              <Button label={t('welcome.create')} size="lg" onDoor disabled={!canCreate} onPress={() => submit('create')} />
+              <Button label={t('welcome.join')} variant="secondary" size="lg" onPress={() => setMode('join')} />
             </>
           ) : (
             <>
-              <Button label="Aileye katıl" size="lg" disabled={!canJoin} onPress={() => submit('join')} />
+              <Button label={t('welcome.joinSubmit')} size="lg" onDoor disabled={!canJoin} onPress={() => submit('join')} />
               <Button
-                label="Onun yerine aile kur"
+                label={t('welcome.createInstead')}
                 variant="text"
                 size="text"
+                onDoor
                 disabled={!canCreate}
                 onPress={() => submit('create')}
                 labelStyle={type.label}
@@ -209,7 +212,7 @@ function AppMark() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  screen: { flex: 1, backgroundColor: colors.door },
+  screen: { flex: 1 },
   container: { flexGrow: 1, width: '100%', maxWidth: 580, alignSelf: 'center', paddingHorizontal: layout.screenX },
   appMark: {
     width: 96,
@@ -235,8 +238,8 @@ const styles = StyleSheet.create({
   appMarkLine: { height: 5, borderRadius: 3, backgroundColor: colors.noteLine },
   appMarkLineFirst: { backgroundColor: colors.navy },
   appMarkMagnet: { position: 'absolute', left: 32, top: 10 },
-  title: { ...type.welcomeTitle, color: colors.navy, marginTop: 18 },
-  subtitle: { ...type.body, color: colors.muted, marginTop: 8 },
+  title: { ...type.welcomeTitle, marginTop: 18 },
+  subtitle: { ...type.body, marginTop: 8 },
   note: { gap: 14, marginTop: 18, padding: 14, borderRadius: radius.note, backgroundColor: colors.paper, boxShadow: shadow.note },
   field: { gap: 6 },
   label: { ...type.label, color: colors.ink },

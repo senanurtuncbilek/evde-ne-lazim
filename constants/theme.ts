@@ -1,4 +1,4 @@
-// Evde Ne Lazım? — Kapı Notları. Tek tema: açık.
+// Eve Ne Lazım? — Kapı Notları. Koyu modda sadece kapı koyulaşır; notlar, pencereler ve mıknatıslar aynı kalır.
 
 const brand = {
   door: '#DFEBE4',
@@ -20,6 +20,29 @@ export const colors = {
   muted: '#526378',       // ikincil metin
   scrim: 'rgba(32, 54, 92, 0.40)',
 } as const;
+
+// Kapının kendisi ve üstünde duran yazılar (başlık, grup adı, boş liste, kapıdaki butonlar). useDoor() seçer.
+export const doorThemes = {
+  light: {
+    door: brand.door,
+    text: brand.navy,
+    muted: '#526378',
+    accent: '#A93D27',        // kapıdaki hata ve "Aileden ayrıl"; pas renginin koyusu, kapıda 5:1 okunur
+    buttonBg: brand.navy,     // kapıdaki ana buton ("Ürün ekle")
+    buttonText: brand.paper,
+    statusBar: 'dark',
+  },
+  dark: {
+    door: '#1C2723',
+    text: '#EEF4F0',
+    muted: '#A3B4AB',
+    accent: '#F4927A',
+    buttonBg: brand.paper,
+    buttonText: brand.navy,
+    statusBar: 'light',
+  },
+} as const;
+export type DoorTheme = (typeof doorThemes)[keyof typeof doorThemes];
 
 // Aile mıknatısları — katılma sırasına göre atanır (index 0 = aileyi kuran).
 // 6'dan fazla üyede renkler başa dönerek tekrar eder; harf ve isim ayırt eder.

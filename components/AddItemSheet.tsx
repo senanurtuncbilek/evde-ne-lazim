@@ -1,5 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -19,6 +20,7 @@ type AddItemSheetProps = {
 
 // "Ürün ekle" alt penceresi: Modal + KeyboardAvoidingView, yazı alanı otomatik açılır.
 export function AddItemSheet({ visible, saving, failed, onClose, onAdd, initialName = '', onDelete }: AddItemSheetProps) {
+  const { t } = useTranslation();
   const bottomInset = useBottomInset();
   const editing = onDelete !== undefined;
   const [name, setName] = useState(initialName);
@@ -44,17 +46,17 @@ export function AddItemSheet({ visible, saving, failed, onClose, onAdd, initialN
         <Pressable accessible={false} importantForAccessibility="no" style={styles.backdrop} onPress={close} />
         <View style={[styles.sheet, { paddingBottom: bottomInset + layout.bottomExtra }]} accessibilityViewIsModal>
           <View style={styles.header}>
-            <Text style={styles.title} accessibilityRole="header">{editing ? 'Ürünü düzelt' : 'Ne lazım?'}</Text>
+            <Text style={styles.title} accessibilityRole="header">{editing ? t('sheet.editTitle') : t('sheet.addTitle')}</Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Kapat"
+              accessibilityLabel={t('common.close')}
               onPress={close}
               style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
               <Feather name="x" size={21} color={colors.navy} />
             </Pressable>
           </View>
           <View style={styles.field}>
-            <Text style={styles.label}>Ürün adı</Text>
+            <Text style={styles.label}>{t('sheet.name')}</Text>
             <TextInput
               autoFocus
               value={name}
@@ -65,28 +67,28 @@ export function AddItemSheet({ visible, saving, failed, onClose, onAdd, initialN
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               onSubmitEditing={add}
-              placeholder="Örn. süt, ekmek"
+              placeholder={t('sheet.placeholder')}
               placeholderTextColor={colors.muted}
               maxLength={40}
               returnKeyType="done"
-              accessibilityLabel="Ürün adı"
+              accessibilityLabel={t('sheet.name')}
               style={[styles.input, focused && styles.inputFocused]}
             />
           </View>
-          {duplicate && <Text style={styles.duplicate} accessibilityRole="alert" accessibilityLiveRegion="polite">Bu zaten listede.</Text>}
+          {duplicate && <Text style={styles.duplicate} accessibilityRole="alert" accessibilityLiveRegion="polite">{t('sheet.duplicate')}</Text>}
           {failed && (
             <Text style={styles.duplicate} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.
+              {t('common.saveFailed')}
             </Text>
           )}
           <Button
-            label={editing ? (saving ? 'Kaydediliyor…' : 'Kaydet') : saving ? 'Ekleniyor…' : 'Ekle'}
+            label={editing ? (saving ? t('sheet.saving') : t('sheet.save')) : saving ? t('sheet.adding') : t('sheet.add')}
             size="lg"
             disabled={!canAdd || saving}
             onPress={add}
           />
           {editing && (
-            <Button label="Listeden sil" variant="text" disabled={saving} labelStyle={styles.delete} onPress={onDelete} />
+            <Button label={t('sheet.delete')} variant="text" disabled={saving} labelStyle={styles.delete} onPress={onDelete} />
           )}
         </View>
       </KeyboardAvoidingView>

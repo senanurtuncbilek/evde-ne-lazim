@@ -47,12 +47,15 @@ export function isVisible(item: Item, now: number): boolean {
   return item.status !== 'done' || (item.done_at !== null && now - Date.parse(item.done_at) < DONE_VISIBILITY_MS);
 }
 
-export function byLabel(item: Item, me: string, members: Member[]): string {
+// Metnin kendisi dil dosyasında (locales/): burada sadece hangi metin ve hangi ad seçilir.
+// name null: alan kişi aileden ayrılmış, ekranda "Biri" yazar.
+export type ByLabel = { key: 'youBuying' | 'buying' | 'youBought' | 'boughtBy'; name: string | null };
+export function byLabel(item: Item, me: string, members: Member[]): ByLabel | null {
   const isMe = item.by_user === me;
-  const name = members.find((m) => m.user_id === item.by_user)?.name ?? 'Biri';
-  if (item.status === 'doing') return isMe ? 'Sen alıyorsun' : `${name} alıyor`;
-  if (item.status === 'done') return isMe ? 'Sen aldın' : `${name} aldı`;
-  return '';
+  const name = members.find((m) => m.user_id === item.by_user)?.name ?? null;
+  if (item.status === 'doing') return { key: isMe ? 'youBuying' : 'buying', name };
+  if (item.status === 'done') return { key: isMe ? 'youBought' : 'boughtBy', name };
+  return null;
 }
 
 // Aynı ürün Alınacak ya da Alıyorum'da varsa tekrar eklenmez; Alındı'daki yeniden eklenebilir.

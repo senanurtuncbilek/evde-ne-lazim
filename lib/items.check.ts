@@ -34,11 +34,12 @@ assert.deepEqual(transitionFor('cancel', me, now).patch, { status: 'todo', by_us
 assert.deepEqual(transitionFor('bought', me, now).patch, { status: 'done', done_at: now.toISOString() });
 assert.deepEqual(transitionFor('undo', me, now).patch, { status: 'doing', done_at: null }, 'Geri al: süre sıfırlanır');
 
-// Kişi etiketleri: kendim için "Sen", başkası için adı.
-assert.equal(byLabel({ ...base, status: 'doing', by_user: me }, me, members), 'Sen alıyorsun');
-assert.equal(byLabel({ ...base, status: 'doing', by_user: 'user-mehmet' }, me, members), 'Mehmet alıyor');
-assert.equal(byLabel({ ...base, status: 'done', by_user: 'user-mehmet' }, me, members), 'Mehmet aldı');
-assert.equal(byLabel({ ...base, status: 'done', by_user: null }, me, members), 'Biri aldı', 'üye ayrıldıysa');
+// Kişi etiketleri: kendim için "Sen alıyorsun", başkası için adıyla; ayrılan üye için ad yok ("Biri").
+assert.equal(byLabel({ ...base, status: 'doing', by_user: me }, me, members)?.key, 'youBuying');
+assert.deepEqual(byLabel({ ...base, status: 'doing', by_user: 'user-mehmet' }, me, members), { key: 'buying', name: 'Mehmet' });
+assert.deepEqual(byLabel({ ...base, status: 'done', by_user: 'user-mehmet' }, me, members), { key: 'boughtBy', name: 'Mehmet' });
+assert.deepEqual(byLabel({ ...base, status: 'done', by_user: null }, me, members), { key: 'boughtBy', name: null }, 'üye ayrıldıysa');
+assert.equal(byLabel(base, me, members), null, 'Alınacak üründe kişi yazmaz');
 
 // 24 saat kuralı: Alındı ürün 24 saat görünür, sonra listeden kalkar.
 const done = { ...base, status: 'done' as const, by_user: me, done_at: now.toISOString() };

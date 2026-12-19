@@ -3,6 +3,7 @@ import { useNetInfo } from '@react-native-community/netinfo';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,15 +12,19 @@ import { ErrorView } from '@/components/ErrorView';
 import { GroupHeader } from '@/components/GroupHeader';
 import { Magnet, magnetColor } from '@/components/Magnet';
 import { colors, layout, pressedOpacity, radius, shadow, type } from '@/constants/theme';
+import { useDoor } from '@/hooks/useDoor';
 import { useInviteCode, useMembers, useRemoveMember } from '@/hooks/useFamilyData';
 import { initialOf, Member } from '@/lib/items';
 import { useSessionStore } from '@/store/sessionStore';
+import { useSettingsStore } from '@/store/settingsStore';
 
-// Aile ekranı: davet kodu (Kopyala / Paylaş) ve aile üyeleri.
+// Aile ekranı: aile üyeleri, davet kodu (Kopyala / Paylaş), görünüm ve dil ayarı, aileden ayrılma.
 export default function FamilyScreen() {
   // Bu ekrana sadece üye girebilir (_layout.tsx'teki Stack.Protected).
   const member = useSessionStore((s) => s.member) as Member;
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
+  const door = useDoor();
   const codeQuery = useInviteCode(member.family_id);
   const membersQuery = useMembers(member.family_id);
   const removeMember = useRemoveMember(member.family_id);
@@ -35,8 +40,8 @@ export default function FamilyScreen() {
   }, [copied]);
 
   const failedText = (
-    <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
-      Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.
+    <Text style={[styles.error, { color: door.accent }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      {t('common.saveFailed')}
     </Text>
   );
 
@@ -48,13 +53,13 @@ export default function FamilyScreen() {
 
   let content;
   if (waitingForNet) {
-    content = <ErrorView message="İnternet yok. Aile bilgisi bağlantı gelince görünür." />;
+    content = <ErrorView message={t('family.offline')} />;
   } else if (codeQuery.isPending || membersQuery.isPending) {
-    content = <ActivityIndicator style={styles.flex} color={colors.navy} />;
+    content = <ActivityIndicator style={styles.flex} color={door.text} />;
   } else if (!code || membersQuery.isError) {
     content = (
       <ErrorView
-        message="Aile bilgisi yüklenemedi. İnternet bağlantını kontrol et."
+        message={t('family.loadFailed')}
         onRetry={() => {
           codeQuery.refetch();
           membersQuery.refetch();
@@ -65,7 +70,7 @@ export default function FamilyScreen() {
     content = (
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.membersSection}>
-          <GroupHeader title="Aile üyeleri" count={members.length} />
+          <GroupHeader title={t('family.members')} count={members.length} door={door} />
           <View style={styles.membersCard}>
             {members.map((m, index) => (
               <View key={m.user_id} style={[styles.memberRow, index < members.length - 1 && styles.memberDivider]}>
@@ -73,15 +78,15 @@ export default function FamilyScreen() {
                 <Text style={styles.memberName}>{m.name}</Text>
                 {m.user_id === member.user_id ? (
                   <View style={styles.meTag}>
-                    <Text style={styles.meTagText}>Sen</Text>
+                    <Text style={styles.meTagText}>{t('family.me')}</Text>
                   </View>
                 ) : (
                   confirming !== m.user_id && (
                     <Button
-                      label="Çıkar"
+                      label={t('family.remove')}
                       variant="textMuted"
                       size="text"
-                      accessibilityLabel={`${m.name} aileden çıkar`}
+                      accessibilityLabel={t('family.removeA11y', { name: m.name })}
                       disabled={offline || removeMember.isPending}
                       onPress={() => {
                         removeMember.reset();
@@ -93,12 +98,12 @@ export default function FamilyScreen() {
                 {confirming === m.user_id && m.user_id !== member.user_id && (
                   <View style={styles.confirm}>
                     <Text style={styles.confirmText} accessibilityLiveRegion="polite">
-                      {m.name} aileden çıkarılsın mı? Listeyi artık göremez, davet kodu da yenilenir.
+                      {t('family.removeConfirm', { name: m.name })}
                     </Text>
                     <View style={styles.confirmButtons}>
-                      <Button label="Vazgeç" variant="secondary" style={styles.flex} disabled={removeMember.isPending} onPress={() => setConfirming(null)} />
+                      <Button label={t('common.cancel')} variant="secondary" style={styles.flex} disabled={removeMember.isPending} onPress={() => setConfirming(null)} />
                       <Button
-                        label={removeMember.isPending ? 'Çıkarılıyor…' : 'Evet, çıkar'}
+                        label={removeMember.isPending ? t('family.removing') : t('family.removeYes')}
                         style={styles.flex}
                         disabled={offline || removeMember.isPending}
                         onPress={() => removeMember.mutate(m.user_id, { onSuccess: () => setConfirming(null) })}
@@ -117,16 +122,16 @@ export default function FamilyScreen() {
             <View style={styles.codeIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Feather name="key" size={17} color={colors.navy} />
             </View>
-            <Text style={styles.codeLabel} accessibilityRole="header">Davet kodu</Text>
+            <Text style={styles.codeLabel} accessibilityRole="header">{t('family.inviteCode')}</Text>
           </View>
           {/* Ekran okuyucu kodu harf harf okusun: "K 7 M 2 Q X". */}
           <Text style={styles.code} selectable adjustsFontSizeToFit numberOfLines={1} accessibilityLabel={code.split('').join(' ')}>
             {code}
           </Text>
-          <Text style={styles.codeHint}>Kodu aile üyelerine gönder. Uygulamada “Davet koduyla katıl” deyip girsinler.</Text>
+          <Text style={styles.codeHint}>{t('family.codeHint')}</Text>
           <View style={styles.codeButtons}>
             <Button
-              label={copied ? 'Kopyalandı' : 'Kopyala'}
+              label={copied ? t('family.copied') : t('family.copy')}
               icon={copied ? 'check' : 'copy'}
               variant="secondary"
               size="invite"
@@ -134,30 +139,30 @@ export default function FamilyScreen() {
               onPress={async () => {
                 await Clipboard.setStringAsync(code);
                 setCopied(true);
-                AccessibilityInfo.announceForAccessibility('Kod kopyalandı');
+                AccessibilityInfo.announceForAccessibility(t('family.copiedA11y'));
               }}
             />
             <Button
-              label="Paylaş"
+              label={t('family.share')}
               icon="share"
               size="invite"
               style={styles.flex}
-              onPress={() => Share.share({ message: `Eve Ne Lazım? uygulamasında ailemize katıl. Davet kodu: ${code}` })}
+              onPress={() => Share.share({ message: t('family.shareMessage', { code }) })}
             />
           </View>
         </View>
 
+        <Settings />
+
         {confirming === member.user_id ? (
           <View style={styles.leave}>
             <Text style={styles.confirmText} accessibilityLiveRegion="polite">
-              {members.length > 1
-                ? 'Aileden ayrılırsan listeyi artık göremezsin. Geri dönmek için yeni davet kodu gerekir.'
-                : 'Ailede senden başka kimse yok. Ayrılırsan liste de silinir.'}
+              {members.length > 1 ? t('family.leaveConfirm') : t('family.leaveAlone')}
             </Text>
             <View style={styles.confirmButtons}>
-              <Button label="Vazgeç" variant="secondary" style={styles.flex} disabled={removeMember.isPending} onPress={() => setConfirming(null)} />
+              <Button label={t('common.cancel')} variant="secondary" style={styles.flex} disabled={removeMember.isPending} onPress={() => setConfirming(null)} />
               <Button
-                label={removeMember.isPending ? 'Ayrılıyor…' : 'Evet, ayrıl'}
+                label={removeMember.isPending ? t('family.leaving') : t('family.leaveYes')}
                 style={styles.flex}
                 disabled={offline || removeMember.isPending}
                 onPress={() => removeMember.mutate(member.user_id, { onSuccess: () => reload() })}
@@ -167,10 +172,11 @@ export default function FamilyScreen() {
           </View>
         ) : (
           <Button
-            label="Aileden ayrıl"
+            label={t('family.leave')}
             variant="text"
+            onDoor
             disabled={offline || removeMember.isPending}
-            labelStyle={styles.leaveLabel}
+            labelStyle={{ color: door.accent }}
             onPress={() => {
               removeMember.reset();
               setConfirming(member.user_id);
@@ -182,19 +188,19 @@ export default function FamilyScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { backgroundColor: door.door }]}>
       <View style={[styles.header, { paddingTop: insets.top + layout.headerTopExtra }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Listeye dön"
+          accessibilityLabel={t('family.backA11y')}
           // Aile ekranı ilk ekran olarak açıldıysa (bağlantıyla, ileride bildirimle) geride liste yok: listeye geç.
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           style={({ pressed }) => [styles.backLink, pressed && styles.pressed]}>
           <Feather name="arrow-left" size={19} color={colors.navy} />
-          <Text style={styles.backText}>Liste</Text>
+          <Text style={styles.backText}>{t('family.back')}</Text>
         </Pressable>
-        <Text style={styles.title} accessibilityRole="header">
-          Aile
+        <Text style={[styles.title, { color: door.text }]} accessibilityRole="header">
+          {t('family.title')}
         </Text>
       </View>
       {content}
@@ -202,13 +208,74 @@ export default function FamilyScreen() {
   );
 }
 
+// Görünüm ve dil: üçer seçenek. Seçim telefonda saklanır, hemen uygulanır (store/settingsStore.ts).
+function Settings() {
+  const { t } = useTranslation();
+  const { theme, language, setTheme, setLanguage } = useSettingsStore();
+  return (
+    <View style={styles.settings}>
+      <ChoiceRow
+        title={t('settings.theme')}
+        value={theme}
+        onChange={setTheme}
+        options={[
+          { value: 'system', label: t('settings.system') },
+          { value: 'light', label: t('settings.light') },
+          { value: 'dark', label: t('settings.dark') },
+        ]}
+      />
+      {/* Dil adları her dilde kendi yazılışıyla durur: yanlış dili seçen de kendi dilini bulur. */}
+      <ChoiceRow
+        title={t('settings.language')}
+        value={language}
+        onChange={setLanguage}
+        options={[
+          { value: 'system', label: t('settings.system') },
+          { value: 'tr', label: 'Türkçe' },
+          { value: 'en', label: 'English' },
+        ]}
+      />
+    </View>
+  );
+}
+
+type ChoiceRowProps<T extends string> = {
+  title: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string }[];
+};
+
+function ChoiceRow<T extends string>({ title, value, onChange, options }: ChoiceRowProps<T>) {
+  return (
+    <View style={styles.choiceGroup} accessibilityRole="radiogroup" accessibilityLabel={title}>
+      <Text style={styles.choiceTitle} accessibilityRole="header">{title}</Text>
+      <View style={styles.choices}>
+        {options.map((option) => {
+          const selected = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              onPress={() => onChange(option.value)}
+              style={({ pressed }) => [styles.choice, selected && styles.choiceSelected, pressed && styles.pressed]}>
+              <Text style={[styles.choiceLabel, selected && styles.choiceLabelSelected]}>{option.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  screen: { flex: 1, width: '100%', maxWidth: 580, alignSelf: 'center', backgroundColor: colors.door },
+  screen: { flex: 1, width: '100%', maxWidth: 580, alignSelf: 'center' },
   header: { alignItems: 'flex-start', gap: 10, paddingHorizontal: layout.screenX, paddingBottom: 6 },
   backLink: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.button, backgroundColor: colors.paperSoft },
   backText: { ...type.label, color: colors.navy },
-  title: { ...type.screenTitle, color: colors.navy },
+  title: { ...type.screenTitle },
   content: { gap: 14, paddingHorizontal: layout.screenX, paddingTop: 12 },
   inviteCard: {
     gap: 8,
@@ -240,8 +307,15 @@ const styles = StyleSheet.create({
   confirm: { flexBasis: '100%', gap: 10 },
   confirmText: { ...type.helper, color: colors.ink },
   confirmButtons: { flexDirection: 'row', gap: 8 },
-  error: { ...type.helper, color: colors.rust },
+  error: { ...type.helper },
   leave: { gap: 10, padding: 15, backgroundColor: colors.paper, borderRadius: radius.note },
-  leaveLabel: { color: colors.rust },
+  settings: { gap: 14, padding: 15, backgroundColor: colors.paper, borderRadius: radius.note, boxShadow: shadow.note },
+  choiceGroup: { gap: 8 },
+  choiceTitle: { ...type.label, color: colors.navy },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  choice: { flexGrow: 1, minHeight: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: radius.button, backgroundColor: colors.secondary },
+  choiceSelected: { backgroundColor: colors.navy },
+  choiceLabel: { ...type.button, color: colors.navy, textAlign: 'center' },
+  choiceLabelSelected: { color: colors.onNavy },
   pressed: { opacity: pressedOpacity },
 });

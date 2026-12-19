@@ -3,6 +3,7 @@ import { useNetInfo } from '@react-native-community/netinfo';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, ActivityIndicator, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,16 +14,11 @@ import { ErrorView } from '@/components/ErrorView';
 import { GroupHeader } from '@/components/GroupHeader';
 import { ItemCard } from '@/components/ItemCard';
 import { colors, layout, pressedOpacity, radius, type } from '@/constants/theme';
+import { useDoor } from '@/hooks/useDoor';
 import { STALE, useAddItem, useEditItem, useItemAction, useItems, useLiveFamily, useMembers } from '@/hooks/useFamilyData';
 import { isDuplicate, isVisible, Item, ItemStatus, Member } from '@/lib/items';
 import { registerForPush } from '@/lib/notifications';
 import { useSessionStore } from '@/store/sessionStore';
-
-const SECTION_TITLES: Record<ItemStatus, string> = {
-  todo: 'Alınacak',
-  doing: 'Alıyorum',
-  done: 'Alındı',
-};
 
 // Rive'da hazırlanan 22 kare, altı sütunlu tek bir görsele yerleştirildi.
 const MAGNET_FRAME = { width: 105, height: 97, columns: 6, rows: 4, count: 22 };
@@ -34,6 +30,8 @@ export default function ListScreen() {
   // Bu ekrana yalnızca aile üyeleri girebilir (_layout.tsx).
   const member = useSessionStore((s) => s.member) as Member;
   const insets = useSafeAreaInsets();
+  const { t, i18n } = useTranslation();
+  const door = useDoor();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
   const reduceMotion = useReducedMotion();
@@ -63,9 +61,10 @@ export default function ListScreen() {
   }, [membersQuery.isFetchedAfterMount, membersQuery.data, member.user_id, reload]);
 
   // Liste ilk açıldığında bildirim izni istenir. Olmazsa (izin yok, simülatör, Android'de Expo Go) uygulama çalışmaya devam eder.
+  // Dil değişince adres yeniden kaydedilir: sunucu bildirimi o dilde yazar.
   useEffect(() => {
-    registerForPush().catch((error) => console.warn('Bildirim kaydı yapılamadı:', error?.message ?? error));
-  }, []);
+    registerForPush(i18n.language).catch((error) => console.warn('Bildirim kaydı yapılamadı:', error?.message ?? error));
+  }, [i18n.language]);
 
   // 24 saat, listenin sunucudan geldiği andan sayılır (sunucu da o anda süzer).
   // Date.now() ekran her çizildiğinde farklı sonuç verirdi; React buna izin vermiyor.
@@ -91,13 +90,13 @@ export default function ListScreen() {
 
   // Bağlantı gidince eldeki liste ekranda kalır (markette çekmese de okunur); sorunu bu şerit söyler.
   const problem = offline
-    ? 'İnternet yok. Liste son hâliyle duruyor, bağlantı gelince yenilenir.'
+    ? t('list.offline')
     : itemAction.error?.message === STALE || editItem.error?.message === STALE
-      ? 'Bu ürünü az önce başka biri değiştirdi. Liste güncellendi.'
+      ? t('list.stale')
       : addItem.isError || itemAction.isError || editItem.isError
-        ? 'Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.'
+        ? t('common.saveFailed')
         : itemsQuery.isRefetchError || membersQuery.isRefetchError
-          ? 'Liste güncellenemedi. İnternet bağlantını kontrol et.'
+          ? t('list.refreshFailed')
           : null;
   useEffect(() => {
     if (problem) AccessibilityInfo.announceForAccessibility(problem); // ekran okuyucu da duysun
@@ -115,7 +114,7 @@ export default function ListScreen() {
     <RefreshControl
       refreshing={itemsQuery.isRefetching || membersQuery.isRefetching}
       onRefresh={refresh}
-      tintColor={colors.navy}
+      tintColor={door.text}
       colors={[colors.navy]}
     />
   );
@@ -125,10 +124,10 @@ export default function ListScreen() {
     <View style={styles.listHeader}>
       <View style={styles.hero}>
         <View style={styles.heroCopy}>
-          <Text style={styles.title} accessibilityRole="header" accessibilityLabel="Evdeki liste">
-            {'Evdeki\nliste'}
+          <Text style={[styles.title, { color: door.text }]} accessibilityRole="header" accessibilityLabel={t('list.titleA11y')}>
+            {t('list.title')}
           </Text>
-          <Text style={styles.heroCount}>{remaining} ürün alınacak</Text>
+          <Text style={[styles.heroCount, { color: door.muted }]}>{t('list.remaining', { count: remaining })}</Text>
         </View>
         <View style={styles.artwork} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Animated.View style={[styles.sprite, spritePosition]}>
@@ -142,9 +141,9 @@ export default function ListScreen() {
 
   let content;
   if (itemsQuery.isPending) {
-    content = <ActivityIndicator style={styles.flex} color={colors.navy} />;
+    content = <ActivityIndicator style={styles.flex} color={door.text} />;
   } else if (itemsQuery.isError && !itemsQuery.data) {
-    content = <ErrorView message="Liste yüklenemedi. İnternet bağlantını kontrol et." onRetry={refresh} />;
+    content = <ErrorView message={t('list.loadFailed')} onRetry={refresh} />;
   } else if (sections.length === 0) {
     content = (
       <ScrollView
@@ -154,8 +153,8 @@ export default function ListScreen() {
         alwaysBounceVertical>
         {listHeader}
         <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>Kapı boş, eksik yok.</Text>
-          <Text style={styles.emptyText}>Ürün ekle ile ilk notu bırak.</Text>
+          <Text style={[styles.emptyTitle, { color: door.text }]}>{t('list.emptyTitle')}</Text>
+          <Text style={[styles.emptyText, { color: door.muted }]}>{t('list.emptyText')}</Text>
         </View>
       </ScrollView>
     );
@@ -190,10 +189,11 @@ export default function ListScreen() {
         renderSectionHeader={({ section }) => (
           <View style={[section !== sections[0] && styles.groupGap, section.status === 'todo' && styles.todoTop]}>
             <GroupHeader
-              title={SECTION_TITLES[section.status]}
+              title={t(`list.${section.status}`)}
               count={section.data.length}
-              note={section.status === 'done' ? '24 saatte kalkar' : undefined}
+              note={section.status === 'done' ? t('list.doneNote') : undefined}
               style={styles.groupHeader}
+              door={section.status === 'todo' ? undefined : door} // Alınacak başlığı notun üstünde, diğerleri kapıda
             />
           </View>
         )}
@@ -205,20 +205,20 @@ export default function ListScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { backgroundColor: door.door }]}>
       <View style={[styles.header, { paddingTop: insets.top + layout.headerTopExtra }]}>
         <View style={styles.brand}>
-          <View style={styles.brandIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Feather name="file-text" size={16} color={colors.onNavy} />
+          <View style={[styles.brandIcon, { backgroundColor: door.text }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Feather name="file-text" size={16} color={door.door} />
           </View>
-          <Text style={styles.brandText}>Eve Ne Lazım?</Text>
+          <Text style={[styles.brandText, { color: door.text }]}>Eve Ne Lazım?</Text>
         </View>
         <Button
-          label="Aile"
+          label={t('list.family')}
           icon="users"
           variant="soft"
           style={styles.familyButton}
-          accessibilityLabel={members.length ? `Aile, ${members.length} kişi` : 'Aile'}
+          accessibilityLabel={members.length ? t('list.familyA11y', { count: members.length }) : t('list.family')}
           onPress={goToFamily}
         />
       </View>
@@ -232,8 +232,8 @@ export default function ListScreen() {
 
       {content}
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + layout.bottomExtra }]}>
-        <Button label="Ürün ekle" icon="plus" size="lg" disabled={offline} onPress={() => setAdding(true)} />
+      <View style={[styles.footer, { backgroundColor: door.door, paddingBottom: insets.bottom + layout.bottomExtra }]}>
+        <Button label={t('list.addItem')} icon="plus" size="lg" onDoor disabled={offline} onPress={() => setAdding(true)} />
       </View>
 
       <AddItemSheet
@@ -289,18 +289,19 @@ export default function ListScreen() {
 }
 
 function InviteBanner({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="Davet kodunun olduğu Aile ekranını açar"
+      accessibilityHint={t('list.inviteHint')}
       onPress={onPress}
       style={({ pressed }) => [styles.invite, pressed && styles.pressed]}>
       <View style={styles.inviteIcon}>
         <Feather name="user-plus" size={18} color={colors.navy} />
       </View>
       <View style={styles.inviteTexts}>
-        <Text style={styles.inviteTitle}>Aileni davet et</Text>
-        <Text style={styles.inviteText}>Davet kodunu paylaş, listeyi birlikte tutun.</Text>
+        <Text style={styles.inviteTitle}>{t('list.inviteTitle')}</Text>
+        <Text style={styles.inviteText}>{t('list.inviteText')}</Text>
       </View>
       <Feather name="chevron-right" size={18} color={colors.navy} />
     </Pressable>
@@ -309,18 +310,18 @@ function InviteBanner({ onPress }: { onPress: () => void }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  screen: { flex: 1, width: '100%', maxWidth: 580, alignSelf: 'center', backgroundColor: colors.door },
+  screen: { flex: 1, width: '100%', maxWidth: 580, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: layout.screenX },
   brand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brandIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.navy },
-  brandText: { ...type.brand, color: colors.navy, flexShrink: 1 },
+  brandIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  brandText: { ...type.brand, flexShrink: 1 },
   familyButton: { backgroundColor: colors.paperSoft, flexShrink: 1 },
   listContent: { paddingHorizontal: layout.screenX, paddingBottom: 12 },
   listHeader: { gap: 10, marginBottom: 12 },
   hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 14, paddingBottom: 2 },
   heroCopy: { flex: 1, minWidth: 0, gap: 6 },
-  title: { ...type.listTitle, color: colors.navy },
-  heroCount: { ...type.person, color: colors.muted },
+  title: { ...type.listTitle },
+  heroCount: { ...type.person },
   artwork: { width: MAGNET_FRAME.width, height: MAGNET_FRAME.height, overflow: 'hidden' },
   sprite: { width: MAGNET_FRAME.width * MAGNET_FRAME.columns, height: MAGNET_FRAME.height * MAGNET_FRAME.rows },
   todoTop: { paddingHorizontal: 11, paddingTop: 9, borderTopLeftRadius: radius.note, borderTopRightRadius: radius.note, backgroundColor: colors.paper },
@@ -338,8 +339,8 @@ const styles = StyleSheet.create({
   problemText: { ...type.helper, color: colors.rust, flex: 1 },
   emptyContent: { flexGrow: 1 },
   empty: { flex: 1, minHeight: 150, justifyContent: 'center', gap: 5, paddingHorizontal: 12, paddingBottom: 20 },
-  emptyTitle: { ...type.emptyTitle, color: colors.navy, textAlign: 'center' },
-  emptyText: { ...type.helper, color: colors.muted, textAlign: 'center' },
-  footer: { backgroundColor: colors.door, paddingHorizontal: layout.screenX, paddingTop: 8 },
+  emptyTitle: { ...type.emptyTitle, textAlign: 'center' },
+  emptyText: { ...type.helper, textAlign: 'center' },
+  footer: { paddingHorizontal: layout.screenX, paddingTop: 8 },
   pressed: { opacity: pressedOpacity },
 });
